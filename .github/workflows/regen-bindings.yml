@@ -1,0 +1,71 @@
+name: Regenerate bindings (fork-only)
+
+# Fork-only helper: regenerates the TypeScript bindings and the creator-keys
+# WASM fixture for docs/1322-integrator-guide with the same toolchain as
+# .github/workflows/bindings.yml, then pushes the result to ci/bindings-out.
+
+on:
+  push:
+    branches:
+      - ci/bindings-runner
+
+permissions:
+  contents: write
+
+env:
+  STELLAR_CLI_VERSION: "30.0.1"
+
+jobs:
+  regen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: docs/1322-integrator-guide
+          fetch-depth: 0
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Stellar CLI
+        run: |
+          curl -sSfL -o /tmp/stellar.tar.gz \
+            "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          tar xzf /tmp/stellar.tar.gz -C /tmp stellar
+          sudo install -m 0755 /tmp/stellar /usr/local/bin/stellar
+          stellar --version
+          rustc --version
+
+      - name: Generate bindings
+        run: ./scripts/generate-bindings.sh
+
+      - name: Refresh the creator-keys WASM fixture (same as make wasm)
+        run: |
+          cargo build --release --target wasm32v1-none -p creator-keys
+          cp target/wasm32v1-none/release/creator_keys.wasm creator-keys/test_wasm/contract.wasm
+          ls -l creator-keys/test_wasm/contract.wasm
+
+      - name: Build bindings package
+        working-directory: bindings
+        run: |
+          npm ci
+          npm run build
+
+      - name: Push the result to ci/bindings-out
+        run: |
+          git status --porcelain
+          git config user.name "justkiki1"
+          git config user.email "opzidus10@gmail.com"
+          git checkout -b ci/bindings-out
+          git add bindings creator-keys/test_wasm/contract.wasm
+          git status --porcelain
+          git commit -m "chore(bindings): regenerate TypeScript bindings and refresh the creator-keys WASM fixture"
+          git push -f origin ci/bindings-out
