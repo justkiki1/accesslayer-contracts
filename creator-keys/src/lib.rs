@@ -455,7 +455,7 @@ pub enum ContractError {
     InvalidVestedAirdropProof = 191,
     VestedAirdropAlreadyClaimed = 192,
     VestedAirdropExhausted = 193,
-    VestedPositionNotFound = 194,
+    VestedPositionNotFound = 199,
     VestedPositionNotOwned = 195,
     NothingToRelease = 196,
     RevocationNotEnabled = 197,
