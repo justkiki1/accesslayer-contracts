@@ -751,6 +751,7 @@ impl PresaleReservationsContract {
     /// - `ReservationError::SaleNotFound`
     /// - `ReservationError::Unauthorized`
     /// - `ReservationError::NotInitialized`
+    /// - `ReservationError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn withdraw_proceeds(
         env: Env,
         creator: Address,

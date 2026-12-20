@@ -48,6 +48,10 @@ fn require_admin(env: &Env, caller: &Address) -> Result<(), AccessControlError> 
 impl AccessControlContract {
     /// Set `admin` to the multisig contract address to require its threshold for
     /// every subsequent role change.
+    ///
+    /// # Errors
+    ///
+    /// - `AccessControlError::AlreadyInitialized` if the contract has already been initialized.
     pub fn initialize(env: Env, admin: Address) -> Result<(), AccessControlError> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(AccessControlError::AlreadyInitialized);
@@ -64,6 +68,19 @@ impl AccessControlContract {
         Ok(())
     }
 
+    /// Grants `role` to `account` if it is not already granted.
+    ///
+    /// # Authorization
+    ///
+    /// The `caller` address must authorize the call and have the `Role::Admin` role.
+    ///
+    /// # Errors
+    ///
+    /// - `AccessControlError::Unauthorized` if caller does not have the Admin role.
+    ///
+    /// # Events
+    ///
+    /// Emits `RoleGranted` with `account` as the event topic and `role` as the event data when the role is newly granted.
     pub fn grant_role(
         env: Env,
         caller: Address,
@@ -80,6 +97,19 @@ impl AccessControlContract {
         Ok(())
     }
 
+    /// Revokes `role` from `account` if it is currently granted.
+    ///
+    /// # Authorization
+    ///
+    /// The `caller` address must authorize the call and have the `Role::Admin` role.
+    ///
+    /// # Errors
+    ///
+    /// - `AccessControlError::Unauthorized` if caller does not have the Admin role.
+    ///
+    /// # Events
+    ///
+    /// Emits `RoleRevoked` with `account` as the event topic and `role` as the event data when the role is revoked.
     pub fn revoke_role(
         env: Env,
         caller: Address,
@@ -96,6 +126,7 @@ impl AccessControlContract {
         Ok(())
     }
 
+    /// Returns whether `account` has `role`.
     pub fn has_role(env: Env, account: Address, role: Role) -> bool {
         env.storage()
             .instance()
@@ -103,6 +134,11 @@ impl AccessControlContract {
             .unwrap_or(false)
     }
 
+    /// Returns the configured admin address.
+    ///
+    /// # Errors
+    ///
+    /// - `AccessControlError::NotInitialized` if no admin address has been configured.
     pub fn get_admin(env: Env) -> Result<Address, AccessControlError> {
         env.storage()
             .instance()

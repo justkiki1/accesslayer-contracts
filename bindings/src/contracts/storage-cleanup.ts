@@ -68,13 +68,13 @@ export interface Client {
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Initializes the contract with `admin`, the reward paid per removed entry, and the retention
    * window for checkpoints.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `CleanupError::AlreadyInitialized`
    */
   initialize: ({admin, reward_per_entry, retention_window}: {admin: string, reward_per_entry: i128, retention_window: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -83,13 +83,13 @@ export interface Client {
    * Construct and simulate a fund_cleanup transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Adds `amount` to the recorded cleanup reward fund. This updates the contract's accounting
    * only; it does not transfer tokens.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `funder` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `CleanupError::ArithmeticOverflow`
    */
   fund_cleanup: ({funder, amount}: {funder: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -97,20 +97,20 @@ export interface Client {
   /**
    * Construct and simulate a cleanup_order transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Removes filled or cancelled order `order_id` and pays `caller` the cleanup reward.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `caller` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `CleanupError::RecordNotFound`
    * - `CleanupError::RecordActive`
    * - `CleanupError::InsufficientFund`
    * - `CleanupError::ArithmeticOverflow`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `cleaned` and `reward_paid`.
    */
   cleanup_order: ({caller, order_id}: {caller: string, order_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -119,21 +119,21 @@ export interface Client {
    * Construct and simulate a cleanup_auction transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Removes finished auction `auction_id` when no snapshot references it, and pays `caller` the
    * cleanup reward.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `caller` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `CleanupError::RecordNotFound`
    * - `CleanupError::RecordActive`
    * - `CleanupError::ReferencedBySnapshot`
    * - `CleanupError::InsufficientFund`
    * - `CleanupError::ArithmeticOverflow`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `cleaned` and `reward_paid`.
    */
   cleanup_auction: ({caller, auction_id}: {caller: string, auction_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -141,20 +141,20 @@ export interface Client {
   /**
    * Construct and simulate a cleanup_balance transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Removes the zero balance row of `holder` for `key_id` and pays `caller` the cleanup reward.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `caller` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `CleanupError::RecordActive`
    * - `CleanupError::ReferencedByClaim`
    * - `CleanupError::InsufficientFund`
    * - `CleanupError::ArithmeticOverflow`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `cleaned` and `reward_paid`.
    */
   cleanup_balance: ({caller, holder, key_id}: {caller: string, holder: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -162,9 +162,9 @@ export interface Client {
   /**
    * Construct and simulate a cleanable_balance transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Check the balance row for a specific holder and key.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `CleanupError::RecordActive`
    * - `CleanupError::ReferencedByClaim`
    */
@@ -174,20 +174,20 @@ export interface Client {
    * Construct and simulate a cleanup_checkpoint transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Removes checkpoint `checkpoint_id` of `holder` once it is older than the retention window,
    * and pays `caller` the cleanup reward.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `caller` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `CleanupError::RecordNotFound`
    * - `CleanupError::RecordActive`
    * - `CleanupError::InsufficientFund`
    * - `CleanupError::ArithmeticOverflow`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `cleaned` and `reward_paid`.
    */
   cleanup_checkpoint: ({caller, holder, checkpoint_id}: {caller: string, holder: string, checkpoint_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -196,20 +196,20 @@ export interface Client {
    * Construct and simulate a cleanup_reservation transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Removes the expired or fulfilled reservation of `buyer` for `key_id` and pays `caller` the
    * cleanup reward.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `caller` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `CleanupError::RecordNotFound`
    * - `CleanupError::RecordActive`
    * - `CleanupError::InsufficientFund`
    * - `CleanupError::ArithmeticOverflow`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `cleaned` and `reward_paid`.
    */
   cleanup_reservation: ({caller, key_id, buyer}: {caller: string, key_id: string, buyer: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>

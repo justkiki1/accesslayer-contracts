@@ -72,7 +72,7 @@ volume: i128;
 
 /**
  * Event payload emitted when order book depth changes.
- * 
+ *
  * Event shape:
  * - topics: `(DEPTH_UPDATED_EVENT_NAME, key_id)`
  * - data: `DepthUpdated`
@@ -152,7 +152,7 @@ export interface Client {
   /**
    * Construct and simulate a get_depth transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns top `levels` bid and ask price levels with cumulative volume.
-   * 
+   *
    * - Bids are sorted in descending order of price (highest bid first).
    * - Asks are sorted in ascending order of price (lowest ask first).
    * - Cumulative volume accumulates from top of book downward.
@@ -174,12 +174,12 @@ export interface Client {
   /**
    * Construct and simulate a record_order transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Records an order volume at the specified price level for a creator key.
-   * 
+   *
    * Called by swap and limit order contracts on order placement.
    * Updates depth atomically and emits a [`DepthUpdated`] event.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `LiquidityDepthError::InvalidPrice`
    * - `LiquidityDepthError::InvalidAmount`
    * - `LiquidityDepthError::ArithmeticOverflow`
@@ -189,12 +189,12 @@ export interface Client {
   /**
    * Construct and simulate a cancel_order_depth transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Removes cancelled or filled order volume from depth at a price level.
-   * 
+   *
    * Called by swap and limit order contracts on order cancellation or settlement.
    * Updates depth atomically and emits a [`DepthUpdated`] event.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `LiquidityDepthError::InvalidPrice`
    * - `LiquidityDepthError::InvalidAmount`
    * - `LiquidityDepthError::PriceLevelNotFound`

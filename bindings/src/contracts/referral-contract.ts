@@ -134,9 +134,9 @@ export interface Client {
   /**
    * Construct and simulate a init transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Initializes the referral contract.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::AlreadyInitialised`
    */
   init: (options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -156,13 +156,13 @@ export interface Client {
   /**
    * Construct and simulate a on_swap_fee transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Accrue 40%, 20%, and 10% of the referral fee allocation to tiers 1-3.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `wallet` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::InvalidFeeAmount`
    * - `ContractError::ArithmeticOverflow`
    */
@@ -172,9 +172,9 @@ export interface Client {
    * Construct and simulate a record_trade transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Records trade volume for a referrer, upgrading the tier if a threshold is crossed.
    * Emits ReferralTierUpgraded when an upgrade occurs.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::NotPositiveAmount`
    * - `ContractError::ArithmeticOverflow`
    */
@@ -183,9 +183,9 @@ export interface Client {
   /**
    * Construct and simulate a accrue_reward transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Accrues referral reward from a fee amount based on the referrer's current tier rate.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::NotPositiveAmount`
    * - `ContractError::ArithmeticOverflow`
    */
@@ -195,9 +195,9 @@ export interface Client {
    * Construct and simulate a adjust_volume transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Adjusts cumulative volume (e.g. For trade cancellation/refunds).
    * Guarantees ratchet-only behavior: Tiers NEVER downgrade regardless of volume drop.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::ArithmeticOverflow`
    * - `ContractError::NotPositiveAmount`
    */
@@ -207,13 +207,13 @@ export interface Client {
    * Construct and simulate a sweep_expired transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Reserved for sweeping referral rewards whose claim window has passed. The storage layout
    * keeps no index of reward entries, so for now it only checks the admin and always returns 0.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::Unauthorized`
    */
   sweep_expired: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
@@ -222,17 +222,17 @@ export interface Client {
    * Construct and simulate a claim_referral transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Claims the pending referral reward of `referrer` and returns the amount. Returns 0 when
    * nothing is claimable.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `referrer` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::NoRewardsPending`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `ref_clm`.
    */
   claim_referral: ({referrer}: {referrer: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
@@ -271,13 +271,13 @@ export interface Client {
   /**
    * Construct and simulate a set_tier_config transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Configures the volume threshold and reward rate bps for a tier.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::Unauthorized`
    * - `ContractError::InvalidThreshold`
    * - `ContractError::InvalidRate`
@@ -300,13 +300,13 @@ export interface Client {
   /**
    * Construct and simulate a register_referral transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Register a wallet's immutable direct referrer.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `wallet` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::SelfReferral`
    * - `ContractError::CyclicReferral`
    * - `ContractError::ReferralAlreadyRegistered`
@@ -316,9 +316,9 @@ export interface Client {
   /**
    * Construct and simulate a register_referrer transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Alias for immutable referrer registration.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `user` must authorize the call.
    */
   register_referrer: ({user, referrer}: {user: string, referrer: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -350,9 +350,9 @@ export interface Client {
   /**
    * Construct and simulate a distribute_referral transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Distribute a bounded multi-level referral pool for a trade.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::InvalidFeeAmount`
    * - `ContractError::ArithmeticOverflow`
    */
@@ -385,13 +385,13 @@ export interface Client {
   /**
    * Construct and simulate a claim_referral_rewards transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Referrer claims all accumulated rewards, resetting the pending balance to 0.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `referrer` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::NoRewardsPending`
    */
   claim_referral_rewards: ({referrer}: {referrer: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>

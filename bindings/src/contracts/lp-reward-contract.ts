@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: lp-reward-contract
-// Interface SHA-256: 209fa86110d70db70be88d8ea8ec1fb357c70f1f743fa6a759088049b8a75f15
+// Interface SHA-256: daa2c97b5c155664f4f9b0f1b1a92ba1ba79714babe60ca6f550673a9f22a70a
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -104,6 +104,28 @@ export interface StoredLpPosition {
   reward_debt: i128;
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
 export const Errors = {
   1: {message:"Reentrant"}
 }
@@ -119,13 +141,13 @@ export interface Client {
    * Construct and simulate a add_liquidity transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Locks tokens as liquidity and records LP share.
    * Returns the unique `lp_id` identifying the position.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `provider` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `LpRewardError::NotPositiveAmount`
    * - `LpRewardError::ArithmeticOverflow`
    */
@@ -140,13 +162,13 @@ export interface Client {
   /**
    * Construct and simulate a claim_lp_rewards transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Claims rewards without removing liquidity.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * The provider of position `lp_id` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `LpRewardError::PositionAlreadyClosed`
    * - `LpRewardError::ArithmeticOverflow`
    * - `LpRewardError::PositionNotFound`
@@ -162,13 +184,13 @@ export interface Client {
   /**
    * Construct and simulate a remove_liquidity transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns tokens plus accrued fee rewards, closing the position.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * The provider of position `lp_id` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `LpRewardError::PositionAlreadyClosed`
    * - `LpRewardError::ArithmeticOverflow`
    * - `LpRewardError::PositionNotFound`
@@ -178,9 +200,9 @@ export interface Client {
   /**
    * Construct and simulate a add_liquidity_for transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Convenience alias with (provider, key_id, amount) parameter order.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `provider` must authorize the call.
    */
   add_liquidity_for: ({provider, key_id, amount}: {provider: string, key_id: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
@@ -188,9 +210,9 @@ export interface Client {
   /**
    * Construct and simulate a accrue_trading_fee transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Accrues fee rewards to key pair pool proportional to trading volume.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `LpRewardError::NotPositiveAmount`
    * - `LpRewardError::ZeroLiquidityPool`
    * - `LpRewardError::ArithmeticOverflow`
@@ -237,6 +259,8 @@ export class Client extends ContractClient {
         "AAAAAAAAAL9BY2NydWVzIGZlZSByZXdhcmRzIHRvIGtleSBwYWlyIHBvb2wgcHJvcG9ydGlvbmFsIHRvIHRyYWRpbmcgdm9sdW1lLgoKIyBFcnJvcnMKCi0gYExwUmV3YXJkRXJyb3I6Ok5vdFBvc2l0aXZlQW1vdW50YAotIGBMcFJld2FyZEVycm9yOjpaZXJvTGlxdWlkaXR5UG9vbGAKLSBgTHBSZXdhcmRFcnJvcjo6QXJpdGhtZXRpY092ZXJmbG93YAAAAAASYWNjcnVlX3RyYWRpbmdfZmVlAAAAAAACAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAACmZlZV9hbW91bnQAAAAAAAsAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1McFJld2FyZEVycm9yAAAA",
         "AAAAAQAAAAAAAAAAAAAAEFN0b3JlZExwUG9zaXRpb24AAAAHAAAAAAAAABNhY2N1bXVsYXRlZF9yZXdhcmRzAAAAAAsAAAAAAAAADGNvbnRyaWJ1dGlvbgAAAAsAAAAAAAAACWlzX2Nsb3NlZAAAAAAAAAEAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAFbHBfaWQAAAAAAAAGAAAAAAAAAAhwcm92aWRlcgAAABMAAAAAAAAAC3Jld2FyZF9kZWJ0AAAAAAs=",
         "AAAAAAAAADZSZWFkLW9ubHkgdmlldyBvZiB0b3RhbCBwb29sIGxpcXVpZGl0eSBmb3IgYSBrZXkgcGFpci4AAAAAABNnZXRfdG90YWxfbGlxdWlkaXR5AAAAAAEAAAAAAAAABmtleV9pZAAAAAAAEwAAAAEAAAAL",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

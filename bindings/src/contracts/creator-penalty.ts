@@ -73,19 +73,19 @@ export interface Client {
    * Construct and simulate a slash transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Records a slash of `amount` against `creator` with a `reason`, adding to any open violation.
    * Only the stored admin can slash.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * The stored admin must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `Error::Unauthorized`
    * - `Error::InvalidAmount`
    * - `Error::AlreadySlashed`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `slash`.
    */
   slash: ({creator, amount, reason}: {creator: string, amount: i128, reason: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -93,13 +93,13 @@ export interface Client {
   /**
    * Construct and simulate a resolve transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Marks the open violation of `creator` as resolved. Only the stored admin can resolve.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * The stored admin must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `Error::Unauthorized`
    * - `Error::NotFound`
    */
@@ -108,13 +108,13 @@ export interface Client {
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Initializes the contract and stores `admin`, who can slash and resolve creator violations.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `Error::AlreadyInitialized`
    */
   initialize: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -122,9 +122,9 @@ export interface Client {
   /**
    * Construct and simulate a get_violation transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the violation record of `creator`.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `Error::NotFound`
    */
   get_violation: ({creator}: {creator: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<Violation>>>

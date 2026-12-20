@@ -109,6 +109,7 @@ impl SealedLaunchAuction {
     /// # Errors
     ///
     /// - `Error::Phase`
+    /// - `Error::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn create_sealed_auction(
         e: Env,
         creator: Address,
@@ -237,6 +238,9 @@ impl SealedLaunchAuction {
     /// - `Error::NotFound`
     /// - `Error::Phase`
     /// - `Error::InvalidCommitment`
+    /// - `Error::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
+    /// - `Error::BidNotFound` if no unrevealed bid for this bidder is stored in the auction.
+    /// - `Error::InvalidBid` if the revealed price or quantity is invalid, or the deposit is insufficient.
     pub fn reveal(
         e: Env,
         bidder: Address,
@@ -314,6 +318,7 @@ impl SealedLaunchAuction {
     /// - `Error::AlreadySettled`
     /// - `Error::Phase`
     ///
+    /// - `Error::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     /// # Events
     ///
     /// Emits `settled`.

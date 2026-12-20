@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: subscription-contract
-// Interface SHA-256: 34ba8a458ab24c63facbd8d08ae8108fa8da1a6f425ccbb07ab50ef9cbead420
+// Interface SHA-256: f4962c06ef3948e56a151fe32b58a896dc6532bbb91da09742ab5e92d0101445
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -92,15 +92,41 @@ export interface SubscriptionRenewed {
   wallet: string;
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
+export const Errors = {
+  1: {message:"Reentrant"}
+}
+
 export interface Client {
   /**
    * Construct and simulate a subscribe transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Creates a new subscription for a wallet to access a creator key's gated content.
    * Locks subscription fee (in a real implementation, this would handle payment).
    * Sets expiry timestamp based on current ledger time + duration_days.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::NotPositiveDuration`
    * - `ContractError::ArithmeticOverflow`
    */
@@ -124,9 +150,9 @@ export interface Client {
    * Construct and simulate a renew_subscription transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Renews an existing subscription, extending the expiry by the same duration
    * from the current expiry (not from current time).
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::NotPositiveDuration`
    * - `ContractError::SubscriptionNotFound`
    * - `ContractError::ArithmeticOverflow`
@@ -160,7 +186,10 @@ export class Client extends ContractClient {
         "AAAAAQAAAExJbmZvcm1hdGlvbiBhYm91dCBhIHN1YnNjcmlwdGlvbiBpbmNsdWRpbmcgYWN0aXZlIHN0YXR1cyBhbmQgZGF5cyByZW1haW5pbmcuAAAAAAAAABBTdWJzY3JpcHRpb25JbmZvAAAAAwAAAAAAAAAGYWN0aXZlAAAAAAABAAAAAAAAAA5kYXlzX3JlbWFpbmluZwAAAAAABgAAAAAAAAAGZXhwaXJ5AAAAAAAG",
         "AAAAAQAAADpFdmVudCBkYXRhIHBheWxvYWQgZW1pdHRlZCB3aGVuIGEgc3Vic2NyaXB0aW9uIGlzIGNyZWF0ZWQuAAAAAAAAAAAAE1N1YnNjcmlwdGlvbkNyZWF0ZWQAAAAAAwAAAAAAAAAGZXhwaXJ5AAAAAAAGAAAAAAAAAAZrZXlfaWQAAAAAAAYAAAAAAAAABndhbGxldAAAAAAAEw==",
         "AAAAAQAAADdFdmVudCBkYXRhIHBheWxvYWQgZW1pdHRlZCB3aGVuIGEgc3Vic2NyaXB0aW9uIGV4cGlyZXMuAAAAAAAAAAATU3Vic2NyaXB0aW9uRXhwaXJlZAAAAAADAAAAAAAAAAZleHBpcnkAAAAAAAYAAAAAAAAABmtleV9pZAAAAAAABgAAAAAAAAAGd2FsbGV0AAAAAAAT",
-        "AAAAAQAAADpFdmVudCBkYXRhIHBheWxvYWQgZW1pdHRlZCB3aGVuIGEgc3Vic2NyaXB0aW9uIGlzIHJlbmV3ZWQuAAAAAAAAAAAAE1N1YnNjcmlwdGlvblJlbmV3ZWQAAAAABAAAAAAAAAAGa2V5X2lkAAAAAAAGAAAAAAAAAApuZXdfZXhwaXJ5AAAAAAAGAAAAAAAAAApvbGRfZXhwaXJ5AAAAAAAGAAAAAAAAAAZ3YWxsZXQAAAAAABM=" ]),
+        "AAAAAQAAADpFdmVudCBkYXRhIHBheWxvYWQgZW1pdHRlZCB3aGVuIGEgc3Vic2NyaXB0aW9uIGlzIHJlbmV3ZWQuAAAAAAAAAAAAE1N1YnNjcmlwdGlvblJlbmV3ZWQAAAAABAAAAAAAAAAGa2V5X2lkAAAAAAAGAAAAAAAAAApuZXdfZXhwaXJ5AAAAAAAGAAAAAAAAAApvbGRfZXhwaXJ5AAAAAAAGAAAAAAAAAAZ3YWxsZXQAAAAAABM=",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
   }

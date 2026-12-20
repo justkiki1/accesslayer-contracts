@@ -529,6 +529,7 @@ impl KeeperRegistryContract {
     ///
     /// - `KeeperRegistryError::InvalidAmount`
     /// - `KeeperRegistryError::NotInitialized`
+    /// - `KeeperRegistryError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn fund_rewards(
         env: Env,
         funder: Address,

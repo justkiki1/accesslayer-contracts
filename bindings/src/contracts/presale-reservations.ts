@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: presale-reservations
-// Interface SHA-256: 41058e38a5867b895d46ec3ef87d6935bc672970f976c97cf49bfce66b2a10fb
+// Interface SHA-256: ee69d17a019de9f946cf1ced409fd5ef263f401f1f0a58cbbd955b47d457bec9
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -49,6 +49,12 @@ export interface SaleConfig {
   launch_price: i128;
   max_per_wallet: u32;
   max_reservations: u32;
+  /**
+ * Total payment-token units currently owed to buyers as refundable deposits.
+ * This sum must always remain intact in the contract's payment-token balance.
+ * `withdraw_proceeds` is guarded so it cannot touch these funds.
+ */
+outstanding_deposits: i128;
   proceeds: i128;
   protocol_fee_bps: u32;
   public_open_ledger: u32;
@@ -88,6 +94,28 @@ export interface ReservationEvent {
   quantity: u32;
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
 export const Errors = {
   1: {message:"Reentrant"}
 }
@@ -97,13 +125,13 @@ export interface Client {
    * Construct and simulate a convert transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Converts a reservation during the priority window, crediting the
    * deposit against the launch cost and fees.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `buyer` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ReservationError::SaleNotFound`
    * - `ReservationError::LaunchNotConfigured`
    * - `ReservationError::ConversionNotOpen`
@@ -118,13 +146,13 @@ export interface Client {
   /**
    * Construct and simulate a reserve transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Locks `quantity * deposit_per_key` for `buyer`.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `buyer` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ReservationError::InvalidAmount`
    * - `ReservationError::SaleNotFound`
    * - `ReservationError::ReservationClosed`
@@ -145,13 +173,13 @@ export interface Client {
   /**
    * Construct and simulate a fund_keys transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Escrows keys that will be delivered on conversion or public purchase.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `creator` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ReservationError::SaleNotFound`
    * - `ReservationError::Unauthorized`
    * - `ReservationError::InvalidAmount`
@@ -164,13 +192,13 @@ export interface Client {
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Initializes the contract with its admin, the payment and key tokens, and the treasury and
    * royalty recipients.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ReservationError::AlreadyInitialized`
    */
   initialize: ({admin, payment_token, key_token, treasury, royalty_recipient}: {admin: string, payment_token: string, key_token: string, treasury: string, royalty_recipient: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -178,13 +206,13 @@ export interface Client {
   /**
    * Construct and simulate a public_buy transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Public purchases only become available after the priority window.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `buyer` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ReservationError::InvalidAmount`
    * - `ReservationError::SaleNotFound`
    * - `ReservationError::ConversionNotOpen`
@@ -203,13 +231,13 @@ export interface Client {
   /**
    * Construct and simulate a configure_launch transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Sets launch pricing, the priority window and fee configuration.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `creator` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ReservationError::SaleNotFound`
    * - `ReservationError::Unauthorized`
    * - `ReservationError::InvalidConfiguration`
@@ -221,13 +249,13 @@ export interface Client {
    * Construct and simulate a open_reservations transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Opens the reservation book for `key_id`. The launch parameters are
    * configured separately with [`Self::configure_launch`].
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `creator` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ReservationError::InvalidConfiguration`
    * - `ReservationError::AlreadyOpen`
    * - `ReservationError::NotInitialized`
@@ -237,29 +265,39 @@ export interface Client {
   /**
    * Construct and simulate a withdraw_proceeds transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Creator withdraws sale proceeds held after fees are paid out.
-   * 
+   *
+   * # Deposit-solvency guard (INV-DEP-001, INV-DEP-002)
+   *
+   * `sale.proceeds` only accumulates from completed conversions and public
+   * purchases — it never includes buyer deposits.  Even so, this function
+   * performs an explicit balance-vs-liability check: if the contract's live
+   * payment-token balance minus `outstanding_deposits` is less than
+   * `sale.proceeds`, the proceeds value is capped to that safe headroom.
+   * This guards against any accounting edge-case where the two counters
+   * could diverge (e.g. failed token callbacks, non-standard tokens).
    * # Authorization
-   * 
+   *
    * `creator` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ReservationError::SaleNotFound`
    * - `ReservationError::Unauthorized`
    * - `ReservationError::NotInitialized`
+   * - `ReservationError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
    */
   withdraw_proceeds: ({creator, key_id}: {creator: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
 
   /**
    * Construct and simulate a cancel_reservation transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Refunds the deposit minus the configured fee before the deadline.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `buyer` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ReservationError::SaleNotFound`
    * - `ReservationError::ReservationClosed`
    * - `ReservationError::NoReservation`
@@ -271,13 +309,13 @@ export interface Client {
   /**
    * Construct and simulate a refund_unconverted transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Refunds unconverted deposits after the priority window closes.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `buyer` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ReservationError::SaleNotFound`
    * - `ReservationError::ConversionWindowClosed`
    * - `ReservationError::NoReservation`
@@ -309,16 +347,18 @@ export class Client extends ContractClient {
         "AAAAAAAAAT1Fc2Nyb3dzIGtleXMgdGhhdCB3aWxsIGJlIGRlbGl2ZXJlZCBvbiBjb252ZXJzaW9uIG9yIHB1YmxpYyBwdXJjaGFzZS4KCiMgQXV0aG9yaXphdGlvbgoKYGNyZWF0b3JgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYFJlc2VydmF0aW9uRXJyb3I6OlNhbGVOb3RGb3VuZGAKLSBgUmVzZXJ2YXRpb25FcnJvcjo6VW5hdXRob3JpemVkYAotIGBSZXNlcnZhdGlvbkVycm9yOjpJbnZhbGlkQW1vdW50YAotIGBSZXNlcnZhdGlvbkVycm9yOjpBcml0aG1ldGljT3ZlcmZsb3dgCi0gYFJlc2VydmF0aW9uRXJyb3I6Ok5vdEluaXRpYWxpemVkYAAAAAAAAAlmdW5kX2tleXMAAAAAAAADAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAQUmVzZXJ2YXRpb25FcnJvcg==",
         "AAAAAAAAANRJbml0aWFsaXplcyB0aGUgY29udHJhY3Qgd2l0aCBpdHMgYWRtaW4sIHRoZSBwYXltZW50IGFuZCBrZXkgdG9rZW5zLCBhbmQgdGhlIHRyZWFzdXJ5IGFuZApyb3lhbHR5IHJlY2lwaWVudHMuCgojIEF1dGhvcml6YXRpb24KCmBhZG1pbmAgbXVzdCBhdXRob3JpemUgdGhlIGNhbGwuCgojIEVycm9ycwoKLSBgUmVzZXJ2YXRpb25FcnJvcjo6QWxyZWFkeUluaXRpYWxpemVkYAAAAAppbml0aWFsaXplAAAAAAAFAAAAAAAAAAVhZG1pbgAAAAAAABMAAAAAAAAADXBheW1lbnRfdG9rZW4AAAAAAAATAAAAAAAAAAlrZXlfdG9rZW4AAAAAAAATAAAAAAAAAAh0cmVhc3VyeQAAABMAAAAAAAAAEXJveWFsdHlfcmVjaXBpZW50AAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
         "AAAAAAAAAWNQdWJsaWMgcHVyY2hhc2VzIG9ubHkgYmVjb21lIGF2YWlsYWJsZSBhZnRlciB0aGUgcHJpb3JpdHkgd2luZG93LgoKIyBBdXRob3JpemF0aW9uCgpgYnV5ZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYFJlc2VydmF0aW9uRXJyb3I6OkludmFsaWRBbW91bnRgCi0gYFJlc2VydmF0aW9uRXJyb3I6OlNhbGVOb3RGb3VuZGAKLSBgUmVzZXJ2YXRpb25FcnJvcjo6Q29udmVyc2lvbk5vdE9wZW5gCi0gYFJlc2VydmF0aW9uRXJyb3I6Okluc3VmZmljaWVudEtleXNgCi0gYFJlc2VydmF0aW9uRXJyb3I6OkFyaXRobWV0aWNPdmVyZmxvd2AKLSBgUmVzZXJ2YXRpb25FcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAAApwdWJsaWNfYnV5AAAAAAADAAAAAAAAAAVidXllcgAAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAIcXVhbnRpdHkAAAAEAAAAAQAAA+kAAAALAAAH0AAAABBSZXNlcnZhdGlvbkVycm9y",
-        "AAAAAQAAAAAAAAAAAAAAClNhbGVDb25maWcAAAAAAA8AAAAAAAAADmF2YWlsYWJsZV9rZXlzAAAAAAALAAAAAAAAABRjYW5jZWxsYXRpb25fZmVlX2JwcwAAAAQAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAAAAAAPZGVwb3NpdF9wZXJfa2V5AAAAAAsAAAAAAAAACmVuZF9sZWRnZXIAAAAAAAQAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAARbGF1bmNoX2NvbmZpZ3VyZWQAAAAAAAABAAAAAAAAAAxsYXVuY2hfcHJpY2UAAAALAAAAAAAAAA5tYXhfcGVyX3dhbGxldAAAAAAABAAAAAAAAAAQbWF4X3Jlc2VydmF0aW9ucwAAAAQAAAAAAAAACHByb2NlZWRzAAAACwAAAAAAAAAQcHJvdG9jb2xfZmVlX2JwcwAAAAQAAAAAAAAAEnB1YmxpY19vcGVuX2xlZGdlcgAAAAAABAAAAAAAAAALcm95YWx0eV9icHMAAAAABAAAAAAAAAAOdG90YWxfcmVzZXJ2ZWQAAAAAAAQ=",
+        "AAAAAQAAAAAAAAAAAAAAClNhbGVDb25maWcAAAAAABAAAAAAAAAADmF2YWlsYWJsZV9rZXlzAAAAAAALAAAAAAAAABRjYW5jZWxsYXRpb25fZmVlX2JwcwAAAAQAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAAAAAAPZGVwb3NpdF9wZXJfa2V5AAAAAAsAAAAAAAAACmVuZF9sZWRnZXIAAAAAAAQAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAARbGF1bmNoX2NvbmZpZ3VyZWQAAAAAAAABAAAAAAAAAAxsYXVuY2hfcHJpY2UAAAALAAAAAAAAAA5tYXhfcGVyX3dhbGxldAAAAAAABAAAAAAAAAAQbWF4X3Jlc2VydmF0aW9ucwAAAAQAAADVVG90YWwgcGF5bWVudC10b2tlbiB1bml0cyBjdXJyZW50bHkgb3dlZCB0byBidXllcnMgYXMgcmVmdW5kYWJsZSBkZXBvc2l0cy4KVGhpcyBzdW0gbXVzdCBhbHdheXMgcmVtYWluIGludGFjdCBpbiB0aGUgY29udHJhY3QncyBwYXltZW50LXRva2VuIGJhbGFuY2UuCmB3aXRoZHJhd19wcm9jZWVkc2AgaXMgZ3VhcmRlZCBzbyBpdCBjYW5ub3QgdG91Y2ggdGhlc2UgZnVuZHMuAAAAAAAAFG91dHN0YW5kaW5nX2RlcG9zaXRzAAAACwAAAAAAAAAIcHJvY2VlZHMAAAALAAAAAAAAABBwcm90b2NvbF9mZWVfYnBzAAAABAAAAAAAAAAScHVibGljX29wZW5fbGVkZ2VyAAAAAAAEAAAAAAAAAAtyb3lhbHR5X2JwcwAAAAAEAAAAAAAAAA50b3RhbF9yZXNlcnZlZAAAAAAABA==",
         "AAAAAQAAAAAAAAAAAAAAC1Jlc2VydmF0aW9uAAAAAAIAAAAAAAAAB2RlcG9zaXQAAAAACwAAAAAAAAAIcXVhbnRpdHkAAAAE",
         "AAAAAAAAADhSZXR1cm5zIHRoZSByZXNlcnZhdGlvbiBvZiBgYnV5ZXJgIGZvciBga2V5X2lkYCwgaWYgYW55LgAAAA9nZXRfcmVzZXJ2YXRpb24AAAAAAgAAAAAAAAAFYnV5ZXIAAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAD6AAAB9AAAAALUmVzZXJ2YXRpb24A",
         "AAAAAAAAARVTZXRzIGxhdW5jaCBwcmljaW5nLCB0aGUgcHJpb3JpdHkgd2luZG93IGFuZCBmZWUgY29uZmlndXJhdGlvbi4KCiMgQXV0aG9yaXphdGlvbgoKYGNyZWF0b3JgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYFJlc2VydmF0aW9uRXJyb3I6OlNhbGVOb3RGb3VuZGAKLSBgUmVzZXJ2YXRpb25FcnJvcjo6VW5hdXRob3JpemVkYAotIGBSZXNlcnZhdGlvbkVycm9yOjpJbnZhbGlkQ29uZmlndXJhdGlvbmAKLSBgUmVzZXJ2YXRpb25FcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAAAAAEGNvbmZpZ3VyZV9sYXVuY2gAAAAIAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAMbGF1bmNoX3ByaWNlAAAACwAAAAAAAAAObWF4X3Blcl93YWxsZXQAAAAAAAQAAAAAAAAAEnB1YmxpY19vcGVuX2xlZGdlcgAAAAAABAAAAAAAAAAUY2FuY2VsbGF0aW9uX2ZlZV9icHMAAAAEAAAAAAAAABBwcm90b2NvbF9mZWVfYnBzAAAABAAAAAAAAAALcm95YWx0eV9icHMAAAAABAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
         "AAAAAAAAAStPcGVucyB0aGUgcmVzZXJ2YXRpb24gYm9vayBmb3IgYGtleV9pZGAuIFRoZSBsYXVuY2ggcGFyYW1ldGVycyBhcmUKY29uZmlndXJlZCBzZXBhcmF0ZWx5IHdpdGggW2BTZWxmOjpjb25maWd1cmVfbGF1bmNoYF0uCgojIEF1dGhvcml6YXRpb24KCmBjcmVhdG9yYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBSZXNlcnZhdGlvbkVycm9yOjpJbnZhbGlkQ29uZmlndXJhdGlvbmAKLSBgUmVzZXJ2YXRpb25FcnJvcjo6QWxyZWFkeU9wZW5gCi0gYFJlc2VydmF0aW9uRXJyb3I6Ok5vdEluaXRpYWxpemVkYAAAAAARb3Blbl9yZXNlcnZhdGlvbnMAAAAAAAAFAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAQbWF4X3Jlc2VydmF0aW9ucwAAAAQAAAAAAAAAD2RlcG9zaXRfcGVyX2tleQAAAAALAAAAAAAAAAplbmRfbGVkZ2VyAAAAAAAEAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAQUmVzZXJ2YXRpb25FcnJvcg==",
-        "AAAAAAAAAOhDcmVhdG9yIHdpdGhkcmF3cyBzYWxlIHByb2NlZWRzIGhlbGQgYWZ0ZXIgZmVlcyBhcmUgcGFpZCBvdXQuCgojIEF1dGhvcml6YXRpb24KCmBjcmVhdG9yYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBSZXNlcnZhdGlvbkVycm9yOjpTYWxlTm90Rm91bmRgCi0gYFJlc2VydmF0aW9uRXJyb3I6OlVuYXV0aG9yaXplZGAKLSBgUmVzZXJ2YXRpb25FcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAEXdpdGhkcmF3X3Byb2NlZWRzAAAAAAAAAgAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
+        "AAAAAAAAA2NDcmVhdG9yIHdpdGhkcmF3cyBzYWxlIHByb2NlZWRzIGhlbGQgYWZ0ZXIgZmVlcyBhcmUgcGFpZCBvdXQuCgojIERlcG9zaXQtc29sdmVuY3kgZ3VhcmQgKElOVi1ERVAtMDAxLCBJTlYtREVQLTAwMikKCmBzYWxlLnByb2NlZWRzYCBvbmx5IGFjY3VtdWxhdGVzIGZyb20gY29tcGxldGVkIGNvbnZlcnNpb25zIGFuZCBwdWJsaWMKcHVyY2hhc2VzIOKAlCBpdCBuZXZlciBpbmNsdWRlcyBidXllciBkZXBvc2l0cy4gIEV2ZW4gc28sIHRoaXMgZnVuY3Rpb24KcGVyZm9ybXMgYW4gZXhwbGljaXQgYmFsYW5jZS12cy1saWFiaWxpdHkgY2hlY2s6IGlmIHRoZSBjb250cmFjdCdzIGxpdmUKcGF5bWVudC10b2tlbiBiYWxhbmNlIG1pbnVzIGBvdXRzdGFuZGluZ19kZXBvc2l0c2AgaXMgbGVzcyB0aGFuCmBzYWxlLnByb2NlZWRzYCwgdGhlIHByb2NlZWRzIHZhbHVlIGlzIGNhcHBlZCB0byB0aGF0IHNhZmUgaGVhZHJvb20uClRoaXMgZ3VhcmRzIGFnYWluc3QgYW55IGFjY291bnRpbmcgZWRnZS1jYXNlIHdoZXJlIHRoZSB0d28gY291bnRlcnMKY291bGQgZGl2ZXJnZSAoZS5nLiBmYWlsZWQgdG9rZW4gY2FsbGJhY2tzLCBub24tc3RhbmRhcmQgdG9rZW5zKS4KIyBBdXRob3JpemF0aW9uCgpgY3JlYXRvcmAgbXVzdCBhdXRob3JpemUgdGhlIGNhbGwuCgojIEVycm9ycwoKLSBgUmVzZXJ2YXRpb25FcnJvcjo6U2FsZU5vdEZvdW5kYAotIGBSZXNlcnZhdGlvbkVycm9yOjpVbmF1dGhvcml6ZWRgCi0gYFJlc2VydmF0aW9uRXJyb3I6Ok5vdEluaXRpYWxpemVkYAotIGBSZXNlcnZhdGlvbkVycm9yOjpBcml0aG1ldGljT3ZlcmZsb3dgIGlmIGEgY2hlY2tlZCBhcml0aG1ldGljIG9wZXJhdGlvbiBvdmVyZmxvd3Mgb3IgdW5kZXJmbG93cy4AAAAAEXdpdGhkcmF3X3Byb2NlZWRzAAAAAAAAAgAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
         "AAAAAAAAATxSZWZ1bmRzIHRoZSBkZXBvc2l0IG1pbnVzIHRoZSBjb25maWd1cmVkIGZlZSBiZWZvcmUgdGhlIGRlYWRsaW5lLgoKIyBBdXRob3JpemF0aW9uCgpgYnV5ZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYFJlc2VydmF0aW9uRXJyb3I6OlNhbGVOb3RGb3VuZGAKLSBgUmVzZXJ2YXRpb25FcnJvcjo6UmVzZXJ2YXRpb25DbG9zZWRgCi0gYFJlc2VydmF0aW9uRXJyb3I6Ok5vUmVzZXJ2YXRpb25gCi0gYFJlc2VydmF0aW9uRXJyb3I6OkFyaXRobWV0aWNPdmVyZmxvd2AKLSBgUmVzZXJ2YXRpb25FcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAEmNhbmNlbF9yZXNlcnZhdGlvbgAAAAAAAgAAAAAAAAAFYnV5ZXIAAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
         "AAAAAAAAARVSZWZ1bmRzIHVuY29udmVydGVkIGRlcG9zaXRzIGFmdGVyIHRoZSBwcmlvcml0eSB3aW5kb3cgY2xvc2VzLgoKIyBBdXRob3JpemF0aW9uCgpgYnV5ZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYFJlc2VydmF0aW9uRXJyb3I6OlNhbGVOb3RGb3VuZGAKLSBgUmVzZXJ2YXRpb25FcnJvcjo6Q29udmVyc2lvbldpbmRvd0Nsb3NlZGAKLSBgUmVzZXJ2YXRpb25FcnJvcjo6Tm9SZXNlcnZhdGlvbmAKLSBgUmVzZXJ2YXRpb25FcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAAAAAEnJlZnVuZF91bmNvbnZlcnRlZAAAAAAAAgAAAAAAAAAFYnV5ZXIAAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
         "AAAABAAAAAAAAAAAAAAAEFJlc2VydmF0aW9uRXJyb3IAAAARAAAAAAAAABJBbHJlYWR5SW5pdGlhbGl6ZWQAAAAAAAEAAAAAAAAADk5vdEluaXRpYWxpemVkAAAAAAACAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAADAAAAAAAAAAtBbHJlYWR5T3BlbgAAAAAEAAAAAAAAAAxTYWxlTm90Rm91bmQAAAAFAAAAAAAAABRJbnZhbGlkQ29uZmlndXJhdGlvbgAAAAYAAAAAAAAADUludmFsaWRBbW91bnQAAAAAAAAHAAAAAAAAABFSZXNlcnZhdGlvbkNsb3NlZAAAAAAAAAgAAAAAAAAAEVJlc2VydmF0aW9uRXhpc3RzAAAAAAAACQAAAAAAAAANTm9SZXNlcnZhdGlvbgAAAAAAAAoAAAAAAAAAEENhcGFjaXR5RXhjZWVkZWQAAAALAAAAAAAAABFXYWxsZXRDYXBFeGNlZWRlZAAAAAAAAAwAAAAAAAAAE0xhdW5jaE5vdENvbmZpZ3VyZWQAAAAADQAAAAAAAAARQ29udmVyc2lvbk5vdE9wZW4AAAAAAAAOAAAAAAAAABZDb252ZXJzaW9uV2luZG93Q2xvc2VkAAAAAAAPAAAAAAAAABBJbnN1ZmZpY2llbnRLZXlzAAAAEAAAAAAAAAASQXJpdGhtZXRpY092ZXJmbG93AAAAAAAR",
         "AAAAAQAAAAAAAAAAAAAAEFJlc2VydmF0aW9uRXZlbnQAAAACAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAACHF1YW50aXR5AAAABA==",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: multisig-admin
-// Interface SHA-256: 81110824ce9c8bffcfe4588c7d2fd76f70d195be1c2f7892574c1e5a8767667d
+// Interface SHA-256: 2b2328739cecd7e76b8158ef6951ea84eaa98cff7e8c866c48dd1a7513438c21
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -89,6 +89,28 @@ export interface UpdateSignersAction {
   threshold: u32;
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
 export const Errors = {
   1: {message:"Reentrant"}
 }
@@ -97,13 +119,13 @@ export interface Client {
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * One-time initialization of the signer set and approval threshold.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `initializer` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `MultisigError::AlreadyInitialized`
    * - `MultisigError::InvalidSignerSet`
    * - `MultisigError::Unauthorized`
@@ -113,9 +135,9 @@ export interface Client {
   /**
    * Construct and simulate a get_signers transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the current signer set.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `MultisigError::NotInitialized`
    */
   get_signers: (options?: MethodOptions) => Promise<AssembledTransaction<Result<Array<string>>>>
@@ -123,9 +145,9 @@ export interface Client {
   /**
    * Construct and simulate a sign_action transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Records one approval per authorized signer.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `MultisigError::ProposalRejected`
    * - `MultisigError::AlreadyExecuted`
    * - `MultisigError::AlreadyVoted`
@@ -138,9 +160,9 @@ export interface Client {
   /**
    * Construct and simulate a get_proposal transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns proposal `proposal_id`.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `MultisigError::ProposalNotFound`
    */
   get_proposal: ({proposal_id}: {proposal_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<Proposal>>>
@@ -148,9 +170,9 @@ export interface Client {
   /**
    * Construct and simulate a get_threshold transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the number of approvals a proposal needs.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `MultisigError::NotInitialized`
    */
   get_threshold: (options?: MethodOptions) => Promise<AssembledTransaction<Result<u32>>>
@@ -160,9 +182,9 @@ export interface Client {
    * Executes an approved proposal. Call proposals invoke the target as this
    * contract, allowing targets to require authorization from the multisig.
    * Execution is permissionless; `executor` is authenticated for auditability.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `MultisigError::ProposalRejected`
    * - `MultisigError::AlreadyExecuted`
    * - `MultisigError::ThresholdNotReached`
@@ -174,13 +196,13 @@ export interface Client {
   /**
    * Construct and simulate a propose_action transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Any configured signer may propose a privileged call or a signer-set update.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `proposer` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `MultisigError::InvalidAction`
    * - `MultisigError::NotInitialized`
    * - `MultisigError::Unauthorized`
@@ -191,13 +213,13 @@ export interface Client {
   /**
    * Construct and simulate a reject_proposal transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * A single authorized rejection is a permanent veto for the proposal.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `signer` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `MultisigError::AlreadyExecuted`
    * - `MultisigError::ProposalRejected`
    * - `MultisigError::AlreadyVoted`
@@ -209,13 +231,13 @@ export interface Client {
   /**
    * Construct and simulate a cancel_threshold_update transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Cancels the pending threshold change. Only the signer who proposed it can cancel it.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `who` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `MultisigError::Unauthorized`
    * - `MultisigError::NoPendingUpdate`
    */
@@ -224,20 +246,20 @@ export interface Client {
   /**
    * Construct and simulate a execute_threshold_update transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Applies the pending threshold change once its timelock has passed.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `who` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `MultisigError::TimelockActive`
    * - `MultisigError::Unauthorized`
    * - `MultisigError::NotInitialized`
    * - `MultisigError::NoPendingUpdate`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `ThresholdUpdateExecuted`.
    */
   execute_threshold_update: ({who}: {who: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -246,19 +268,19 @@ export interface Client {
    * Construct and simulate a propose_threshold_update transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Proposes changing the approval threshold to `new`. The change can be executed once the
    * timelock has passed. Any pending threshold change is replaced.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `who` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `MultisigError::NotInitialized`
    * - `MultisigError::Unauthorized`
    * - `MultisigError::InvalidSignerSet`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `ThresholdUpdateProposed`.
    */
   propose_threshold_update: (args: {who: string, new: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -305,6 +327,8 @@ export class Client extends ContractClient {
         "AAAAAAAAATFBcHBsaWVzIHRoZSBwZW5kaW5nIHRocmVzaG9sZCBjaGFuZ2Ugb25jZSBpdHMgdGltZWxvY2sgaGFzIHBhc3NlZC4KCiMgQXV0aG9yaXphdGlvbgoKYHdob2AgbXVzdCBhdXRob3JpemUgdGhlIGNhbGwuCgojIEVycm9ycwoKLSBgTXVsdGlzaWdFcnJvcjo6VGltZWxvY2tBY3RpdmVgCi0gYE11bHRpc2lnRXJyb3I6OlVuYXV0aG9yaXplZGAKLSBgTXVsdGlzaWdFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgCi0gYE11bHRpc2lnRXJyb3I6Ok5vUGVuZGluZ1VwZGF0ZWAKCiMgRXZlbnRzCgpFbWl0cyBgVGhyZXNob2xkVXBkYXRlRXhlY3V0ZWRgLgAAAAAAABhleGVjdXRlX3RocmVzaG9sZF91cGRhdGUAAAABAAAAAAAAAAN3aG8AAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADU11bHRpc2lnRXJyb3IAAAA=",
         "AAAAAAAAAWNQcm9wb3NlcyBjaGFuZ2luZyB0aGUgYXBwcm92YWwgdGhyZXNob2xkIHRvIGBuZXdgLiBUaGUgY2hhbmdlIGNhbiBiZSBleGVjdXRlZCBvbmNlIHRoZQp0aW1lbG9jayBoYXMgcGFzc2VkLiBBbnkgcGVuZGluZyB0aHJlc2hvbGQgY2hhbmdlIGlzIHJlcGxhY2VkLgoKIyBBdXRob3JpemF0aW9uCgpgd2hvYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBNdWx0aXNpZ0Vycm9yOjpOb3RJbml0aWFsaXplZGAKLSBgTXVsdGlzaWdFcnJvcjo6VW5hdXRob3JpemVkYAotIGBNdWx0aXNpZ0Vycm9yOjpJbnZhbGlkU2lnbmVyU2V0YAoKIyBFdmVudHMKCkVtaXRzIGBUaHJlc2hvbGRVcGRhdGVQcm9wb3NlZGAuAAAAABhwcm9wb3NlX3RocmVzaG9sZF91cGRhdGUAAAACAAAAAAAAAAN3aG8AAAAAEwAAAAAAAAADbmV3AAAAAAQAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1NdWx0aXNpZ0Vycm9yAAAA",
         "AAAAAAAAAD9SZXR1cm5zIHRoZSBwZW5kaW5nIHRocmVzaG9sZCBjaGFuZ2UgYXMgYChuZXdfdGhyZXNob2xkLCBldGEpYC4AAAAAHGdldF9wZW5kaW5nX3RocmVzaG9sZF91cGRhdGUAAAAAAAAAAQAAA+kAAAPtAAAAAgAAAAQAAAAGAAAH0AAAAA1NdWx0aXNpZ0Vycm9yAAAA",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

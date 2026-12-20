@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: social-metadata-contract
-// Interface SHA-256: 151e667ab7baf428ab4793ed40d2a8442ec333e651b4a6ed85744ab263284261
+// Interface SHA-256: 065489dec03e083b31cabac22218cdc79765e07d80728e504fea59033cffbea7
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -54,6 +54,28 @@ export interface SocialMetadata {
   website: string;
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
 export const Errors_2 = {
   1: {message:"Reentrant"}
 }
@@ -62,13 +84,13 @@ export interface Client {
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Initializes the contract with `admin`.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `Error::AlreadyInitialized`
    */
   initialize: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -76,13 +98,13 @@ export interface Client {
   /**
    * Construct and simulate a register_key transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Registers `creator` as the owner of `key`, so they can set its social metadata.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `Error::Unauthorized`
    */
   register_key: ({admin, key, creator}: {admin: string, key: string, creator: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -90,9 +112,9 @@ export interface Client {
   /**
    * Construct and simulate a get_social_metadata transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the social metadata of `key`.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `Error::MissingKey`
    */
   get_social_metadata: ({key}: {key: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<SocialMetadata>>>
@@ -100,18 +122,18 @@ export interface Client {
   /**
    * Construct and simulate a set_social_metadata transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Sets the social metadata of `key`. Only the creator registered for `key` can set it.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * The creator registered for `key` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `Error::MissingKey`
    * - `Error::NameTooLong`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `metadata`.
    */
   set_social_metadata: ({key, data}: {key: string, data: SocialMetadata}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -140,6 +162,8 @@ export class Client extends ContractClient {
         "AAAAAQAAAAAAAAAAAAAADlNvY2lhbE1ldGFkYXRhAAAAAAAGAAAAAAAAAAphdmF0YXJfY2lkAAAAAAAQAAAAAAAAAANiaW8AAAAAEAAAAAAAAAAHZGlzY29yZAAAAAAQAAAAAAAAAAxkaXNwbGF5X25hbWUAAAAQAAAAAAAAAAd0d2l0dGVyAAAAABAAAAAAAAAAB3dlYnNpdGUAAAAAEA==",
         "AAAAAAAAAEZSZXR1cm5zIHRoZSBzb2NpYWwgbWV0YWRhdGEgb2YgYGtleWAuCgojIEVycm9ycwoKLSBgRXJyb3I6Ok1pc3NpbmdLZXlgAAAAAAATZ2V0X3NvY2lhbF9tZXRhZGF0YQAAAAABAAAAAAAAAANrZXkAAAAAEwAAAAEAAAPpAAAH0AAAAA5Tb2NpYWxNZXRhZGF0YQAAAAAAAw==",
         "AAAAAAAAAPVTZXRzIHRoZSBzb2NpYWwgbWV0YWRhdGEgb2YgYGtleWAuIE9ubHkgdGhlIGNyZWF0b3IgcmVnaXN0ZXJlZCBmb3IgYGtleWAgY2FuIHNldCBpdC4KCiMgQXV0aG9yaXphdGlvbgoKVGhlIGNyZWF0b3IgcmVnaXN0ZXJlZCBmb3IgYGtleWAgbXVzdCBhdXRob3JpemUgdGhlIGNhbGwuCgojIEVycm9ycwoKLSBgRXJyb3I6Ok1pc3NpbmdLZXlgCi0gYEVycm9yOjpOYW1lVG9vTG9uZ2AKCiMgRXZlbnRzCgpFbWl0cyBgbWV0YWRhdGFgLgAAAAAAABNzZXRfc29jaWFsX21ldGFkYXRhAAAAAAIAAAAAAAAAA2tleQAAAAATAAAAAAAAAARkYXRhAAAH0AAAAA5Tb2NpYWxNZXRhZGF0YQAAAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

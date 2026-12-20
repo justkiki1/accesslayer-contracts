@@ -152,6 +152,7 @@ impl LaunchAuctionContract {
     /// - `AuctionError::InvalidSupply`
     /// - `AuctionError::InvalidDuration`
     /// - `AuctionError::InvalidMinBid`
+    /// - `AuctionError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn create_auction(
         env: Env,
         key_id: Address,
@@ -241,6 +242,7 @@ impl LaunchAuctionContract {
     /// - `AuctionError::AlreadySettled`
     /// - `AuctionError::AuctionExpired`
     /// - `AuctionError::BelowMinimum`
+    /// - `AuctionError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn place_bid(
         env: Env,
         bidder: Address,
@@ -332,6 +334,8 @@ impl LaunchAuctionContract {
     /// - `AuctionError::AuctionNotFound`
     /// - `AuctionError::AlreadySettled`
     /// - `AuctionError::AuctionNotClosed`
+    /// - `AuctionError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
+    /// - `AuctionError::NoWinningBids` if the auction has no winning bids to settle.
     pub fn settle_auction(env: Env, auction_id: u32) -> Result<i128, AuctionError> {
         let auction_key = DataKey::Auction(auction_id);
         let mut auction: Auction = env

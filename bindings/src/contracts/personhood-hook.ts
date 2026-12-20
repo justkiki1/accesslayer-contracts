@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: personhood-hook
-// Interface SHA-256: 0156e6bfbdb5326a76e1acbc5d74afa94aa280b8003090a77b3dabf3162053a2
+// Interface SHA-256: 9826f275ab62ec3f0a97b0bf7a412f442c8c07ebfe9777fc9c02c2de73a1b59a
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -57,6 +57,28 @@ export interface PersonAttestationData {
   wallet: string;
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
 export const Errors = {
   1: {message:"Reentrant"}
 }
@@ -72,13 +94,13 @@ export interface Client {
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Initializes the hook with `admin`, the maximum number of wallets one person can link, and
    * the cooldown before a wallet can be unlinked.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `PersonhoodError::AlreadyInitialized`
    */
   initialize: ({admin, max_wallets_per_person, unlink_cooldown}: {admin: string, max_wallets_per_person: u32, unlink_cooldown: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -87,21 +109,21 @@ export interface Client {
    * Construct and simulate a link_person transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Links `wallet` to `person_id` using an attestation that is valid until `valid_until`.
    * `signature` is only checked to be non-empty; it is not yet verified against the provider.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `wallet` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `PersonhoodError::AttestationExpired`
    * - `PersonhoodError::InvalidAttestation`
    * - `PersonhoodError::WalletAlreadyLinked`
    * - `PersonhoodError::MaxWalletsReached`
    * - `PersonhoodError::ArithmeticOverflow`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `person_linked`.
    */
   link_person: ({wallet, person_id, valid_until, signature}: {wallet: string, person_id: Buffer, valid_until: u64, signature: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -109,19 +131,19 @@ export interface Client {
   /**
    * Construct and simulate a unlink_person transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Unlinks `wallet` from its person once the unlink cooldown has passed.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `wallet` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `PersonhoodError::UnverifiedWallet`
    * - `PersonhoodError::ArithmeticOverflow`
    * - `PersonhoodError::CooldownActive`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `person_unlinked`.
    */
   unlink_person: ({wallet}: {wallet: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -130,13 +152,13 @@ export interface Client {
    * Construct and simulate a record_purchase transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Records a purchase of `amount` of `key_id` by `wallet` and enforces the per-person cap. Keys
    * that do not require personhood are not tracked.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `wallet` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `PersonhoodError::ArithmeticOverflow`
    * - `PersonhoodError::CapExceeded`
    * - `PersonhoodError::UnverifiedWallet`
@@ -147,9 +169,9 @@ export interface Client {
    * Construct and simulate a set_unverified_cap transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Sets how much of `key_id` a wallet that is not linked to a person can buy. The contract does
    * not check that `creator` owns `key_id`.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `creator` must authorize the call.
    */
   set_unverified_cap: ({creator, key_id, cap}: {creator: string, key_id: string, cap: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -163,13 +185,13 @@ export interface Client {
   /**
    * Construct and simulate a set_personhood_provider transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Sets the attestor whose signed attestations `link_person` accepts.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call and must be the stored admin.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `PersonhoodError::Unauthorized`
    */
   set_personhood_provider: ({admin, attestor}: {admin: string, attestor: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -178,9 +200,9 @@ export interface Client {
    * Construct and simulate a set_key_requires_personhood transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Sets whether buyers of `key_id` must be linked to a person. The contract does not check that
    * `creator` owns `key_id`.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `creator` must authorize the call.
    */
   set_key_requires_personhood: ({creator, key_id, required}: {creator: string, key_id: string, required: boolean}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -214,6 +236,8 @@ export class Client extends ContractClient {
         "AAAAAAAAAL9TZXRzIHRoZSBhdHRlc3RvciB3aG9zZSBzaWduZWQgYXR0ZXN0YXRpb25zIGBsaW5rX3BlcnNvbmAgYWNjZXB0cy4KCiMgQXV0aG9yaXphdGlvbgoKYGFkbWluYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbCBhbmQgbXVzdCBiZSB0aGUgc3RvcmVkIGFkbWluLgoKIyBFcnJvcnMKCi0gYFBlcnNvbmhvb2RFcnJvcjo6VW5hdXRob3JpemVkYAAAAAAXc2V0X3BlcnNvbmhvb2RfcHJvdmlkZXIAAAAAAgAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAhhdHRlc3RvcgAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA9QZXJzb25ob29kRXJyb3IA",
         "AAAAAQAAAAAAAAAAAAAAFVBlcnNvbkF0dGVzdGF0aW9uRGF0YQAAAAAAAAMAAAAAAAAACXBlcnNvbl9pZAAAAAAAA+4AAAAgAAAAAAAAAAt2YWxpZF91bnRpbAAAAAAGAAAAAAAAAAZ3YWxsZXQAAAAAABM=",
         "AAAAAAAAAKpTZXRzIHdoZXRoZXIgYnV5ZXJzIG9mIGBrZXlfaWRgIG11c3QgYmUgbGlua2VkIHRvIGEgcGVyc29uLiBUaGUgY29udHJhY3QgZG9lcyBub3QgY2hlY2sgdGhhdApgY3JlYXRvcmAgb3ducyBga2V5X2lkYC4KCiMgQXV0aG9yaXphdGlvbgoKYGNyZWF0b3JgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgAAAAAAG3NldF9rZXlfcmVxdWlyZXNfcGVyc29uaG9vZAAAAAADAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAIcmVxdWlyZWQAAAABAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAPUGVyc29uaG9vZEVycm9yAA==",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

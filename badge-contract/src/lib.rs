@@ -144,6 +144,10 @@ fn extend_instance_ttl(env: &Env) {
 #[contractimpl]
 impl BadgeContract {
     /// Initializes the badge contract with an administrator.
+    ///
+    /// # Errors
+    ///
+    /// - `BadgeError::AlreadyInitialized` if the contract has already been initialized.
     pub fn init(env: Env, admin: Address) -> Result<(), BadgeError> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(BadgeError::AlreadyInitialized);
@@ -167,6 +171,10 @@ impl BadgeContract {
     }
 
     /// Updates the admin address. Requires authorization from current admin.
+    ///
+    /// # Errors
+    ///
+    /// - `BadgeError::NotInitialized` if required contract configuration has not been initialized or stored.
     pub fn set_admin(env: Env, new_admin: Address) -> Result<(), BadgeError> {
         let admin: Address = env
             .storage()
@@ -182,6 +190,10 @@ impl BadgeContract {
     }
 
     /// Sets or replaces the primary authorised contract. Admin-only.
+    ///
+    /// # Errors
+    ///
+    /// - `BadgeError::NotInitialized` if required contract configuration has not been initialized or stored.
     pub fn set_authorised_contract(env: Env, contract: Address) -> Result<(), BadgeError> {
         let admin: Address = env
             .storage()
@@ -222,6 +234,11 @@ impl BadgeContract {
     }
 
     /// Adds an authorised contract address capable of minting badges. Admin-only.
+    ///
+    /// # Errors
+    ///
+    /// - `BadgeError::ContractAlreadyAuthorized` if the contract is already authorized.
+    /// - `BadgeError::NotInitialized` if required contract configuration has not been initialized or stored.
     pub fn add_authorised_contract(env: Env, contract: Address) -> Result<(), BadgeError> {
         let admin: Address = env
             .storage()
@@ -264,6 +281,11 @@ impl BadgeContract {
     }
 
     /// Removes an authorised contract address. Admin-only.
+    ///
+    /// # Errors
+    ///
+    /// - `BadgeError::ContractNotAuthorized` if the contract is not currently authorized.
+    /// - `BadgeError::NotInitialized` if required contract configuration has not been initialized or stored.
     pub fn remove_authorised_contract(env: Env, contract: Address) -> Result<(), BadgeError> {
         let admin: Address = env
             .storage()
@@ -349,6 +371,7 @@ impl BadgeContract {
     /// # Errors
     /// - [`BadgeError::NoAuthorisedContract`] if no contract has been authorised.
     /// - [`BadgeError::BadgeAlreadyEarned`] if `wallet` already has this badge type.
+    /// - `BadgeError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn mint_badge(env: Env, wallet: Address, badge_type: BadgeType) -> Result<(), BadgeError> {
         let auth_contract: Address = env
             .storage()
@@ -421,6 +444,7 @@ impl BadgeContract {
     /// # Errors
     /// - [`BadgeError::Unauthorized`] if `caller` is not an authorised contract.
     /// - [`BadgeError::BadgeAlreadyEarned`] if `wallet` already has this badge type.
+    /// - `BadgeError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn mint_badge_by(
         env: Env,
         caller: Address,

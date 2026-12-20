@@ -72,13 +72,13 @@ export interface Client {
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Initializes the contract with `admin` and the default health weights.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `HealthScoreError::AlreadyInitialized`
    */
   initialize: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -100,17 +100,17 @@ export interface Client {
    * Construct and simulate a update_key_data transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Records the reserve, top holder share, 7-day volume and creation time of `key_id` that its
    * health score is computed from.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call and must be the stored admin.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `HealthScoreError::Unauthorized`
-   * 
+   *
    * # Events
-   * 
+   *
    * Emits `health_updated`.
    */
   update_key_data: ({admin, key_id, reserve, top_holder_share_bps, volume_7d, created_at}: {admin: string, key_id: string, reserve: i128, top_holder_share_bps: u32, volume_7d: i128, created_at: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -124,13 +124,13 @@ export interface Client {
   /**
    * Construct and simulate a set_health_weights transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Replaces the weights used to compute health scores. The four weights must add up to 100.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call and must be the stored admin.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `HealthScoreError::ArithmeticOverflow`
    * - `HealthScoreError::InvalidWeights`
    * - `HealthScoreError::Unauthorized`
@@ -140,13 +140,13 @@ export interface Client {
   /**
    * Construct and simulate a set_min_health_for transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Sets the minimum health score, from 0 to 100, a key needs to use `feature`.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call and must be the stored admin.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `HealthScoreError::InvalidWeights`
    * - `HealthScoreError::Unauthorized`
    */
@@ -155,9 +155,9 @@ export interface Client {
   /**
    * Construct and simulate a assert_health_for_feature transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Succeeds when the health score of `key_id` meets the minimum set for `feature`.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `HealthScoreError::InsufficientHealth`
    */
   assert_health_for_feature: ({key_id, feature}: {key_id: string, feature: Feature}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>

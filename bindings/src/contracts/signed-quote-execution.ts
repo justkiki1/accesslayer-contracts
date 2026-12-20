@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: signed-quote-execution
-// Interface SHA-256: 1e7a39815295150a2565b82ee900c5a3b36d04eb6c79a65cfbd6e462c053f2f7
+// Interface SHA-256: d9e21f9ede1bdfcefc692d828b8dbfde5c5e547ce39bc47ee7463d1157b94c75
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -103,6 +103,81 @@ export interface QuoteExecutedEvent {
   side: u32;
 }
 
+
+export interface QuoterRevokedEvent {
+  admin: string;
+  max_notional: i128;
+  new_approved: boolean;
+  old_approved: boolean;
+  quoter: string;
+}
+
+
+export interface QuoterApprovedEvent {
+  admin: string;
+  new_approved: boolean;
+  new_max_notional: i128;
+  new_public_key: Buffer;
+  old_approved: boolean;
+  old_max_notional: i128;
+  old_public_key: Option<Buffer>;
+  quoter: string;
+}
+
+
+export interface QuoterKeyUpdatedEvent {
+  admin: string;
+  new_public_key: Buffer;
+  old_public_key: Option<Buffer>;
+  quoter: string;
+}
+
+
+export interface QuoteInventoryUpdatedEvent {
+  key_id: string;
+  keys_delta: i128;
+  new_keys: i128;
+  new_payment: i128;
+  payment_delta: i128;
+  quoter: string;
+}
+
+
+export interface QuoteExecutionInitializedEvent {
+  admin: string;
+  curve_oracle: string;
+  key_token: string;
+  max_deviation_bps: u32;
+  payment_token: string;
+  protocol_fee_bps: u32;
+  royalty_bps: u32;
+  royalty_recipient: string;
+  treasury: string;
+  window_ledgers: u32;
+}
+
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
 export const Errors = {
   1: {message:"Reentrant"}
 }
@@ -112,13 +187,13 @@ export interface Client {
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Initializes the contract with its admin, tokens, fee recipients, curve oracle, fee and
    * royalty rates, and the quote deviation and validity limits.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `QuoteError::AlreadyInitialized`
    * - `QuoteError::InvalidConfiguration`
    */
@@ -128,13 +203,13 @@ export interface Client {
    * Construct and simulate a execute_quote transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Settles a signed quote once. Both sides are covered by escrow, so the
    * taker can execute without the quoter sending a second transaction.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `taker` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `QuoteError::InvalidAmount`
    * - `QuoteError::InvalidSide`
    * - `QuoteError::Expired`
@@ -165,13 +240,13 @@ export interface Client {
   /**
    * Construct and simulate a revoke_quoter transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Revokes `quoter` so its signed quotes are no longer accepted.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call and must be the stored admin.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `QuoteError::QuoterNotConfigured`
    * - `QuoteError::Unauthorized`
    * - `QuoteError::NotInitialized`
@@ -182,13 +257,13 @@ export interface Client {
    * Construct and simulate a approve_quoter transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Approves `quoter` with a per-window notional cap. The public key must
    * already be configured with [`Self::set_quoter_public_key`].
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call and must be the stored admin.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `QuoteError::InvalidAmount`
    * - `QuoteError::QuoterNotConfigured`
    * - `QuoteError::Unauthorized`
@@ -211,9 +286,9 @@ export interface Client {
   /**
    * Construct and simulate a set_quoter_public_key transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Registers the ed25519 key trusted to sign quotes for `quoter`.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call and must be the stored admin.
    */
   set_quoter_public_key: ({admin, quoter, public_key}: {admin: string, quoter: string, public_key: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -221,13 +296,13 @@ export interface Client {
   /**
    * Construct and simulate a approve_quoter_with_key transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Configures the signing key and approval in one call.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `admin` must authorize the call and must be the stored admin.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `QuoteError::InvalidAmount`
    * - `QuoteError::Unauthorized`
    * - `QuoteError::NotInitialized`
@@ -238,9 +313,9 @@ export interface Client {
    * Construct and simulate a deposit_quote_inventory transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Escrows keys and payment inventory so either side can execute without
    * requiring the quoter's interactive on-chain authorization.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `QuoteError::InvalidAmount`
    * - `QuoteError::ArithmeticOverflow`
    * - `QuoteError::NotInitialized`
@@ -250,13 +325,13 @@ export interface Client {
   /**
    * Construct and simulate a withdraw_quote_inventory transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Withdraws `keys` and `payment` from the inventory `quoter` deposited for `key_id`.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `quoter` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `QuoteError::InsufficientInventory`
    * - `QuoteError::NotInitialized`
    */
@@ -293,10 +368,17 @@ export class Client extends ContractClient {
         "AAAAAQAAAAAAAAAAAAAADVF1b3RlclByb2ZpbGUAAAAAAAAFAAAAAAAAAAhhcHByb3ZlZAAAAAEAAAAAAAAADG1heF9ub3Rpb25hbAAAAAsAAAAAAAAACnB1YmxpY19rZXkAAAAAA+4AAAAgAAAAAAAAAA93aW5kb3dfbm90aW9uYWwAAAAACwAAAAAAAAAMd2luZG93X3N0YXJ0AAAABA==",
         "AAAAAQAAAAAAAAAAAAAADlF1b3RlSW52ZW50b3J5AAAAAAACAAAAAAAAAARrZXlzAAAACwAAAAAAAAAHcGF5bWVudAAAAAAL",
         "AAAAAQAAAAAAAAAAAAAAElF1b3RlRXhlY3V0ZWRFdmVudAAAAAAABgAAAAAAAAAIbm90aW9uYWwAAAALAAAAAAAAAAVwcmljZQAAAAAAAAsAAAAAAAAADHByb3RvY29sX2ZlZQAAAAsAAAAAAAAACHF1YW50aXR5AAAACwAAAAAAAAALcm95YWx0eV9mZWUAAAAACwAAAAAAAAAEc2lkZQAAAAQ=",
+        "AAAAAQAAAAAAAAAAAAAAElF1b3RlclJldm9rZWRFdmVudAAAAAAABQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAxtYXhfbm90aW9uYWwAAAALAAAAAAAAAAxuZXdfYXBwcm92ZWQAAAABAAAAAAAAAAxvbGRfYXBwcm92ZWQAAAABAAAAAAAAAAZxdW90ZXIAAAAAABM=",
         "AAAAAAAAAI5SZWdpc3RlcnMgdGhlIGVkMjU1MTkga2V5IHRydXN0ZWQgdG8gc2lnbiBxdW90ZXMgZm9yIGBxdW90ZXJgLgoKIyBBdXRob3JpemF0aW9uCgpgYWRtaW5gIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsIGFuZCBtdXN0IGJlIHRoZSBzdG9yZWQgYWRtaW4uAAAAAAAVc2V0X3F1b3Rlcl9wdWJsaWNfa2V5AAAAAAAAAwAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAZxdW90ZXIAAAAAABMAAAAAAAAACnB1YmxpY19rZXkAAAAAA+4AAAAgAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAKUXVvdGVFcnJvcgAA",
+        "AAAAAQAAAAAAAAAAAAAAE1F1b3RlckFwcHJvdmVkRXZlbnQAAAAACAAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAxuZXdfYXBwcm92ZWQAAAABAAAAAAAAABBuZXdfbWF4X25vdGlvbmFsAAAACwAAAAAAAAAObmV3X3B1YmxpY19rZXkAAAAAA+4AAAAgAAAAAAAAAAxvbGRfYXBwcm92ZWQAAAABAAAAAAAAABBvbGRfbWF4X25vdGlvbmFsAAAACwAAAAAAAAAOb2xkX3B1YmxpY19rZXkAAAAAA+gAAAPuAAAAIAAAAAAAAAAGcXVvdGVyAAAAAAAT",
         "AAAAAAAAAOlDb25maWd1cmVzIHRoZSBzaWduaW5nIGtleSBhbmQgYXBwcm92YWwgaW4gb25lIGNhbGwuCgojIEF1dGhvcml6YXRpb24KCmBhZG1pbmAgbXVzdCBhdXRob3JpemUgdGhlIGNhbGwgYW5kIG11c3QgYmUgdGhlIHN0b3JlZCBhZG1pbi4KCiMgRXJyb3JzCgotIGBRdW90ZUVycm9yOjpJbnZhbGlkQW1vdW50YAotIGBRdW90ZUVycm9yOjpVbmF1dGhvcml6ZWRgCi0gYFF1b3RlRXJyb3I6Ok5vdEluaXRpYWxpemVkYAAAAAAAABdhcHByb3ZlX3F1b3Rlcl93aXRoX2tleQAAAAAEAAAAAAAAAAVhZG1pbgAAAAAAABMAAAAAAAAABnF1b3RlcgAAAAAAEwAAAAAAAAAKcHVibGljX2tleQAAAAAD7gAAACAAAAAAAAAADG1heF9ub3Rpb25hbAAAAAsAAAABAAAD6QAAA+0AAAAAAAAH0AAAAApRdW90ZUVycm9yAAA=",
         "AAAAAAAAAOtFc2Nyb3dzIGtleXMgYW5kIHBheW1lbnQgaW52ZW50b3J5IHNvIGVpdGhlciBzaWRlIGNhbiBleGVjdXRlIHdpdGhvdXQKcmVxdWlyaW5nIHRoZSBxdW90ZXIncyBpbnRlcmFjdGl2ZSBvbi1jaGFpbiBhdXRob3JpemF0aW9uLgoKIyBFcnJvcnMKCi0gYFF1b3RlRXJyb3I6OkludmFsaWRBbW91bnRgCi0gYFF1b3RlRXJyb3I6OkFyaXRobWV0aWNPdmVyZmxvd2AKLSBgUXVvdGVFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAABdkZXBvc2l0X3F1b3RlX2ludmVudG9yeQAAAAAEAAAAAAAAAAZxdW90ZXIAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAEa2V5cwAAAAsAAAAAAAAAB3BheW1lbnQAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAClF1b3RlRXJyb3IAAA==",
+        "AAAAAQAAAAAAAAAAAAAAFVF1b3RlcktleVVwZGF0ZWRFdmVudAAAAAAAAAQAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAObmV3X3B1YmxpY19rZXkAAAAAA+4AAAAgAAAAAAAAAA5vbGRfcHVibGljX2tleQAAAAAD6AAAA+4AAAAgAAAAAAAAAAZxdW90ZXIAAAAAABM=",
         "AAAAAAAAANZXaXRoZHJhd3MgYGtleXNgIGFuZCBgcGF5bWVudGAgZnJvbSB0aGUgaW52ZW50b3J5IGBxdW90ZXJgIGRlcG9zaXRlZCBmb3IgYGtleV9pZGAuCgojIEF1dGhvcml6YXRpb24KCmBxdW90ZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYFF1b3RlRXJyb3I6Okluc3VmZmljaWVudEludmVudG9yeWAKLSBgUXVvdGVFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAAAAYd2l0aGRyYXdfcXVvdGVfaW52ZW50b3J5AAAABAAAAAAAAAAGcXVvdGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABGtleXMAAAALAAAAAAAAAAdwYXltZW50AAAAAAsAAAABAAAD6QAAA+0AAAAAAAAH0AAAAApRdW90ZUVycm9yAAA=",
+        "AAAAAQAAAAAAAAAAAAAAGlF1b3RlSW52ZW50b3J5VXBkYXRlZEV2ZW50AAAAAAAGAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAACmtleXNfZGVsdGEAAAAAAAsAAAAAAAAACG5ld19rZXlzAAAACwAAAAAAAAALbmV3X3BheW1lbnQAAAAACwAAAAAAAAANcGF5bWVudF9kZWx0YQAAAAAAAAsAAAAAAAAABnF1b3RlcgAAAAAAEw==",
+        "AAAAAQAAAAAAAAAAAAAAHlF1b3RlRXhlY3V0aW9uSW5pdGlhbGl6ZWRFdmVudAAAAAAACgAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAxjdXJ2ZV9vcmFjbGUAAAATAAAAAAAAAAlrZXlfdG9rZW4AAAAAAAATAAAAAAAAABFtYXhfZGV2aWF0aW9uX2JwcwAAAAAAAAQAAAAAAAAADXBheW1lbnRfdG9rZW4AAAAAAAATAAAAAAAAABBwcm90b2NvbF9mZWVfYnBzAAAABAAAAAAAAAALcm95YWx0eV9icHMAAAAABAAAAAAAAAARcm95YWx0eV9yZWNpcGllbnQAAAAAAAATAAAAAAAAAAh0cmVhc3VyeQAAABMAAAAAAAAADndpbmRvd19sZWRnZXJzAAAAAAAE",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

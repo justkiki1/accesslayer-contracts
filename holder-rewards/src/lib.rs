@@ -213,6 +213,10 @@ impl HolderRewardsContract {
 
     /// Initializes the contract with an admin and the creator-keys contract
     /// address used to snapshot holder balances.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AlreadyInitialized` if the contract has already been initialized.
     pub fn init(
         env: Env,
         admin: Address,
@@ -238,6 +242,10 @@ impl HolderRewardsContract {
     }
 
     /// Updates the admin address. Requires authorization from the current admin.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotInitialized` if required contract configuration has not been initialized or stored.
     pub fn set_admin(env: Env, new_admin: Address) -> Result<(), ContractError> {
         let admin = read_admin(&env).ok_or(ContractError::NotInitialized)?;
         admin.require_auth();
@@ -250,6 +258,11 @@ impl HolderRewardsContract {
     // ── Airdrop lifecycle ─────────────────────────────────────────────────────
 
     /// Adds a reward token to the admin allowlist so it can be used for airdrops.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotInitialized` if required contract configuration has not been initialized or stored.
+    /// - `ContractError::Unauthorized` if the caller or supplied address does not meet the required authorization check.
     pub fn allowlist_token(env: Env, admin: Address, token: Address) -> Result<(), ContractError> {
         admin.require_auth();
         let stored_admin: Address = env
@@ -267,6 +280,11 @@ impl HolderRewardsContract {
     }
 
     /// Removes a reward token from the admin allowlist.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotInitialized` if required contract configuration has not been initialized or stored.
+    /// - `ContractError::Unauthorized` if the caller or supplied address does not meet the required authorization check.
     pub fn remove_allowlisted_token(
         env: Env,
         admin: Address,
@@ -305,6 +323,10 @@ impl HolderRewardsContract {
     ///
     /// Returns the unique `airdrop_id`.
     ///
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
     /// # Errors
     ///
     /// - [`ContractError::NotInitialized`] if `init` has not been called.
@@ -314,6 +336,8 @@ impl HolderRewardsContract {
     /// - [`ContractError::HolderLimitExceeded`] if the key has more than
     ///   [`MAX_AIRDROP_HOLDERS`] non-zero holder balances.
     /// - [`ContractError::NoHolders`] if no holder has a non-zero balance.
+    /// - `ContractError::Overflow` if an arithmetic operation overflows or underflows.
+    /// - `ContractError::UnsupportedToken` if the token is not supported or an exact token transfer failed.
     pub fn create_airdrop(
         env: Env,
         key_id: Address,
@@ -423,12 +447,17 @@ impl HolderRewardsContract {
     /// Claims the caller's pro-rata share of an airdrop and transfers the
     /// reward tokens. Each wallet may claim an airdrop at most once.
     ///
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
     /// # Errors
     ///
     /// - [`ContractError::AirdropNotFound`] if the airdrop does not exist.
     /// - [`ContractError::AlreadyClaimed`] on a second claim by the same wallet.
     /// - [`ContractError::NoAllocation`] if the wallet held no keys at the
     ///   snapshot block.
+    /// - `ContractError::Overflow` if an arithmetic operation overflows or underflows.
     pub fn claim_airdrop(
         env: Env,
         airdrop_id: u64,
@@ -479,6 +508,10 @@ impl HolderRewardsContract {
     ///
     /// Allocations are derived from the snapshot balances frozen at airdrop
     /// creation, so the result is independent of current key balances.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AirdropNotFound` if the requested airdrop does not exist.
     pub fn get_airdrop_allocation(
         env: Env,
         airdrop_id: u64,
@@ -499,6 +532,10 @@ impl HolderRewardsContract {
     }
 
     /// Returns the full airdrop record, including snapshot metadata.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AirdropNotFound` if the requested airdrop does not exist.
     pub fn get_airdrop(env: Env, airdrop_id: u64) -> Result<Airdrop, ContractError> {
         read_airdrop(&env, airdrop_id).ok_or(ContractError::AirdropNotFound)
     }

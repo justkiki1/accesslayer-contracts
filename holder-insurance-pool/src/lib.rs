@@ -322,6 +322,7 @@ impl HolderInsurancePool {
     /// - `Error::AlreadyClaimed`
     /// - `Error::Expired`
     ///
+    /// - `Error::InvalidAmount` if the amount is invalid for this operation.
     /// # Events
     ///
     /// Emits `claim`.
@@ -418,14 +419,17 @@ impl HolderInsurancePool {
         Ok(())
     }
 
+    /// Returns the stored cover for `cover_id`, or `None` if no cover is stored for that id.
     pub fn get_cover(e: Env, cover_id: u64) -> Option<Cover> {
         e.storage().persistent().get(&Key::Cover(cover_id))
     }
 
+    /// Returns the recorded pool balance, or `0` if no pool balance is stored.
     pub fn get_pool_balance(e: Env) -> i128 {
         e.storage().persistent().get(&Key::Pool).unwrap_or(0)
     }
 
+    /// Returns the recorded total cover, or `0` if no total cover value is stored.
     pub fn get_total_cover(e: Env) -> i128 {
         e.storage().persistent().get(&Key::TotalCover).unwrap_or(0)
     }

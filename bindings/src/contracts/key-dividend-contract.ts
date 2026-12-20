@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: key-dividend-contract
-// Interface SHA-256: ab0ead1ec7e42ac403716ab98055d01c1c2c51f70b0a506431667897b5aa48e6
+// Interface SHA-256: f88b13861b934696842302aaa7a1dda07b7fffce4bd8a2937f9c5694dfec6e20
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -62,6 +62,28 @@ export const KeyDividendError = {
   200: {message:"UnsupportedToken"}
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
 export const Errors = {
   1: {message:"Reentrant"}
 }
@@ -70,9 +92,9 @@ export interface Client {
   /**
    * Construct and simulate a get_dividend transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns dividend `dividend_id` of `key_id`.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyDividendError::SnapshotNotFound`
    */
   get_dividend: ({key_id, dividend_id}: {key_id: string, dividend_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<KeyDividend>>>
@@ -81,13 +103,13 @@ export interface Client {
    * Construct and simulate a claim_dividend transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Transfers `wallet`'s share of dividend `dividend_id` on `key_id` to it and returns the
    * amount. Each wallet can claim a dividend once, until its expiry ledger.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `wallet` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyDividendError::AlreadyClaimed`
    * - `KeyDividendError::DeadlinePassed`
    * - `KeyDividendError::NoDividendClaimable`
@@ -99,13 +121,13 @@ export interface Client {
   /**
    * Construct and simulate a declare_dividend transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Snapshots holder balances and escrows a fixed pool for pro-rata claims.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `creator` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyDividendError::ZeroDistributionAmount`
    * - `KeyDividendError::DeadlinePassed`
    * - `KeyDividendError::Overflow`
@@ -117,9 +139,9 @@ export interface Client {
   /**
    * Construct and simulate a get_dividend_claimable transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the unclaimed pro-rata share, or zero when no claim is available.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyDividendError::Overflow`
    */
   get_dividend_claimable: ({key_id, dividend_id, wallet}: {key_id: string, dividend_id: u32, wallet: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
@@ -127,9 +149,9 @@ export interface Client {
   /**
    * Construct and simulate a reclaim_expired_dividend transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns unclaimed pool funds to the creator after expiry.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyDividendError::TimelockNotElapsed`
    * - `KeyDividendError::AlreadyClaimed`
    * - `KeyDividendError::Overflow`
@@ -162,6 +184,8 @@ export class Client extends ContractClient {
         "AAAABAAAAAAAAAAAAAAAEEtleURpdmlkZW5kRXJyb3IAAAAKAAAAAAAAABNOb0RpdmlkZW5kQ2xhaW1hYmxlAAAAABMAAAAAAAAAFlplcm9EaXN0cmlidXRpb25BbW91bnQAAAAAABQAAAAAAAAADE5vS2V5SG9sZGVycwAAABUAAAAAAAAADkFscmVhZHlDbGFpbWVkAAAAAAAXAAAAAAAAAAhPdmVyZmxvdwAAAAMAAAAAAAAADkRlYWRsaW5lUGFzc2VkAAAAAAApAAAAAAAAABBQcm9wb3NhbE5vdEZvdW5kAAAALQAAAAAAAAAQU25hcHNob3ROb3RGb3VuZAAAAEcAAAAAAAAAElRpbWVsb2NrTm90RWxhcHNlZAAAAAAASgAAAAAAAAAQVW5zdXBwb3J0ZWRUb2tlbgAAAMg=",
         "AAAAAAAAAHNSZXR1cm5zIHRoZSB1bmNsYWltZWQgcHJvLXJhdGEgc2hhcmUsIG9yIHplcm8gd2hlbiBubyBjbGFpbSBpcyBhdmFpbGFibGUuCgojIEVycm9ycwoKLSBgS2V5RGl2aWRlbmRFcnJvcjo6T3ZlcmZsb3dgAAAAABZnZXRfZGl2aWRlbmRfY2xhaW1hYmxlAAAAAAADAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAAC2RpdmlkZW5kX2lkAAAAAAQAAAAAAAAABndhbGxldAAAAAAAEwAAAAEAAAPpAAAACwAAB9AAAAAQS2V5RGl2aWRlbmRFcnJvcg==",
         "AAAAAAAAANhSZXR1cm5zIHVuY2xhaW1lZCBwb29sIGZ1bmRzIHRvIHRoZSBjcmVhdG9yIGFmdGVyIGV4cGlyeS4KCiMgRXJyb3JzCgotIGBLZXlEaXZpZGVuZEVycm9yOjpUaW1lbG9ja05vdEVsYXBzZWRgCi0gYEtleURpdmlkZW5kRXJyb3I6OkFscmVhZHlDbGFpbWVkYAotIGBLZXlEaXZpZGVuZEVycm9yOjpPdmVyZmxvd2AKLSBgS2V5RGl2aWRlbmRFcnJvcjo6U25hcHNob3ROb3RGb3VuZGAAAAAYcmVjbGFpbV9leHBpcmVkX2RpdmlkZW5kAAAAAgAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAtkaXZpZGVuZF9pZAAAAAAEAAAAAQAAA+kAAAALAAAH0AAAABBLZXlEaXZpZGVuZEVycm9y",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

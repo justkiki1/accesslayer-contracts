@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: bounty-board
-// Interface SHA-256: 89e192421247bd4b3073e8289431e19f6eeee32285c35ed5bb21ddff0034cb13
+// Interface SHA-256: 4ab339ed02c6b150629202351b90ce2d181b32758baf85a313f51515dfee8cd4
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -125,6 +125,28 @@ export interface BountyReclaimedEvent {
   creator: string;
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
 export const Errors = {
   1: {message:"Reentrant"}
 }
@@ -135,9 +157,9 @@ export interface Client {
    * Sets the reward token, creator-keys address and holder threshold.
    * Requires a positive `max_winners` and a future `deadline_ledger` at
    * posting time. A zero holder threshold disables gating.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::AlreadyInitialized`
    */
   init: ({reward_token, creator_keys, min_holder_balance}: {reward_token: string, creator_keys: string, min_holder_balance: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -146,13 +168,13 @@ export interface Client {
    * Construct and simulate a award transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Awards `reward / max_winners` to an active submission. Only the bounty
    * creator may award, and no more than `max_winners` workers can be paid.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `creator` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::Unauthorized`
    * - `ContractError::AlreadyReclaimed`
    * - `ContractError::DeadlinePassed`
@@ -169,13 +191,13 @@ export interface Client {
    * Registers an active submission for `worker`. Each worker may hold only
    * one active submission per bounty, and re-submission after rejection is
    * allowed. Holder-gated bounties require the configured key balance.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `worker` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::DeadlinePassed`
    * - `ContractError::AlreadyActiveSubmission`
    * - `ContractError::NotAHolder`
@@ -187,9 +209,9 @@ export interface Client {
   /**
    * Construct and simulate a get_bounty transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the bounty stored under `bounty_id`.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::BountyNotFound`
    */
   get_bounty: ({bounty_id}: {bounty_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<Bounty>>>
@@ -197,13 +219,13 @@ export interface Client {
   /**
    * Construct and simulate a post_bounty transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Creates a bounty and escrows the entire `reward` from `creator`.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `creator` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::InvalidReward`
    * - `ContractError::InvalidMaxWinners`
    * - `ContractError::InvalidDeadline`
@@ -215,9 +237,9 @@ export interface Client {
   /**
    * Construct and simulate a get_submission transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the submission `worker` made to `bounty_id`.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::SubmissionNotFound`
    */
   get_submission: ({bounty_id, worker}: {bounty_id: u64, worker: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<Submission>>>
@@ -226,13 +248,13 @@ export interface Client {
    * Construct and simulate a reclaim_unawarded transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the still-unpaid portion of the escrow to the creator once the
    * deadline has been reached. Already-awarded rewards are never reclaimed.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `creator` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::Unauthorized`
    * - `ContractError::DeadlineNotReached`
    * - `ContractError::AlreadyReclaimed`
@@ -245,13 +267,13 @@ export interface Client {
    * Construct and simulate a reject_submission transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Deactivates a submission without paying it, freeing the worker to
    * submit again. Only the bounty creator may reject.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `creator` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `ContractError::Unauthorized`
    * - `ContractError::NoActiveSubmission`
    * - `ContractError::BountyNotFound`
@@ -293,6 +315,8 @@ export class Client extends ContractClient {
         "AAAAAQAAAAAAAAAAAAAAEkJvdW50eUF3YXJkZWRFdmVudAAAAAAABAAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAAAAAAd3aW5uZXJzAAAAAAQAAAAAAAAABndvcmtlcgAAAAAAEw==",
         "AAAAAQAAAAAAAAAAAAAAE1N1Ym1pc3Npb25NYWRlRXZlbnQAAAAAAwAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAAAAAAKcHJvb2ZfaGFzaAAAAAAD7gAAACAAAAAAAAAABndvcmtlcgAAAAAAEw==",
         "AAAAAQAAAAAAAAAAAAAAFEJvdW50eVJlY2xhaW1lZEV2ZW50AAAAAwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAAAAAAdjcmVhdG9yAAAAABM=",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

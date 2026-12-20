@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: key-staking-contract
-// Interface SHA-256: 8a916042e801c91a2ee5b8d40a497b795ae07ee028b8441ef98b6e582196c74f
+// Interface SHA-256: c80705e84ff63f9c5ba0e85c0f37e8104e6dfd96389fbd56e886e460fa3e76e5
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -130,6 +130,28 @@ export interface EpochRewardDistributed {
   total_distributed: i128;
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
 export const Errors = {
   1: {message:"Reentrant"}
 }
@@ -139,13 +161,13 @@ export interface Client {
    * Construct and simulate a stake transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Locks `amount` for `epochs` epochs starting with the current epoch.
    * Returns the new `stake_id`.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * `staker` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyStakingError::NotPositiveAmount`
    * - `KeyStakingError::InvalidEpochs`
    * - `KeyStakingError::ArithmeticOverflow`
@@ -156,13 +178,13 @@ export interface Client {
   /**
    * Construct and simulate a unstake transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns principal plus all epoch rewards once the lock has completed.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * The staker of `stake_id` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyStakingError::StakeAlreadyClosed`
    * - `KeyStakingError::EpochNotComplete`
    * - `KeyStakingError::ArithmeticOverflow`
@@ -181,9 +203,9 @@ export interface Client {
   /**
    * Construct and simulate a get_stake transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns stake position `stake_id`.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyStakingError::StakeNotFound`
    */
   get_stake: ({stake_id}: {stake_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<StakePosition>>>
@@ -192,9 +214,9 @@ export interface Client {
    * Construct and simulate a fund_epoch transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Adds `amount` to the reward pool of `epoch_id` (current or future).
    * Restricted to the protocol fee treasury contract.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyStakingError::NotPositiveAmount`
    * - `KeyStakingError::EpochEnded`
    * - `KeyStakingError::ArithmeticOverflow`
@@ -207,9 +229,9 @@ export interface Client {
    * One-time setup. `treasury` is the protocol fee treasury contract, the
    * only address allowed to fund epochs. Epoch 0 starts at the current
    * ledger timestamp.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyStakingError::AlreadyInitialized`
    * - `KeyStakingError::InvalidEpochDuration`
    */
@@ -219,13 +241,13 @@ export interface Client {
    * Construct and simulate a claim_unstake transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Claims the unbonded amount of stake `stake_id` once its unbonding period has ended, and
    * returns it.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * The staker of `stake_id` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyStakingError::StakeNotFound`
    * - `KeyStakingError::UnbondingNotReady`
    */
@@ -234,9 +256,9 @@ export interface Client {
   /**
    * Construct and simulate a current_epoch transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the id of the current reward epoch.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyStakingError::NotInitialized`
    * - `KeyStakingError::ArithmeticOverflow`
    */
@@ -247,13 +269,13 @@ export interface Client {
    * Closes stake `stake_id` and starts its unbonding cooldown. The returned request holds the
    * stake plus accrued rewards, less the early exit penalty when the stake has not reached its
    * end epoch. Claim it with `claim_unstake` once the cooldown ends.
-   * 
+   *
    * # Authorization
-   * 
+   *
    * The staker of `stake_id` must authorize the call.
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyStakingError::StakeAlreadyClosed`
    * - `KeyStakingError::ArithmeticOverflow`
    * - `KeyStakingError::StakeNotFound`
@@ -267,9 +289,9 @@ export interface Client {
    * Permissionless. An epoch with no stake weight distributes nothing;
    * otherwise the whole pool is allocated pro-rata (floor-division dust,
    * under one unit per stake, stays unclaimed).
-   * 
+   *
    * # Errors
-   * 
+   *
    * - `KeyStakingError::EpochNotComplete`
    * - `KeyStakingError::EpochAlreadyDistributed`
    * - `KeyStakingError::NotInitialized`
@@ -322,6 +344,8 @@ export class Client extends ContractClient {
         "AAAABAAAAAAAAAAAAAAAD0tleVN0YWtpbmdFcnJvcgAAAAAMAAAAAAAAABFOb3RQb3NpdGl2ZUFtb3VudAAAAAAAAAEAAAAAAAAADUludmFsaWRFcG9jaHMAAAAAAAACAAAAAAAAAA1TdGFrZU5vdEZvdW5kAAAAAAAAAwAAAEdUaGUgc3Rha2UncyBsb2NrIHBlcmlvZCAob3IgdGhlIGVwb2NoIGJlaW5nIGRpc3RyaWJ1dGVkKSBoYXMgbm90IGVuZGVkLgAAAAAQRXBvY2hOb3RDb21wbGV0ZQAAAAQAAAAAAAAAElN0YWtlQWxyZWFkeUNsb3NlZAAAAAAABQAAAAAAAAASQWxyZWFkeUluaXRpYWxpemVkAAAAAAAGAAAAAAAAAA5Ob3RJbml0aWFsaXplZAAAAAAABwAAAClUaGUgZXBvY2ggYmVpbmcgZnVuZGVkIGhhcyBhbHJlYWR5IGVuZGVkLgAAAAAAAApFcG9jaEVuZGVkAAAAAAAIAAAAAAAAABdFcG9jaEFscmVhZHlEaXN0cmlidXRlZAAAAAAJAAAAAAAAABJBcml0aG1ldGljT3ZlcmZsb3cAAAAAAAoAAAAAAAAAFEludmFsaWRFcG9jaER1cmF0aW9uAAAACwAAAAAAAAARVW5ib25kaW5nTm90UmVhZHkAAAAAAAAM",
         "AAAAAQAAAAAAAAAAAAAAEFVuYm9uZGluZ1JlcXVlc3QAAAAEAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAADGF2YWlsYWJsZV9hdAAAAAYAAAAAAAAACHN0YWtlX2lkAAAABgAAAAAAAAAGc3Rha2VyAAAAAAAT",
         "AAAAAQAAAAAAAAAAAAAAFkVwb2NoUmV3YXJkRGlzdHJpYnV0ZWQAAAAAAAIAAAAAAAAACGVwb2NoX2lkAAAABAAAAAAAAAARdG90YWxfZGlzdHJpYnV0ZWQAAAAAAAAL",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

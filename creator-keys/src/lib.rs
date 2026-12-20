@@ -14900,6 +14900,10 @@ impl CreatorKeysContract {
 
     /// Claims the caller's deferred payout in `token` (#1404). The transfer must succeed:
     /// a recipient that still cannot receive it keeps the amount deferred.
+    ///
+    /// # Authorization
+    ///
+    /// `recipient` must authorize the call.
     pub fn claim_unpaid(env: Env, recipient: Address, token: Address) -> Result<i128, ContractError> {
         payouts::claim_deferred(&env, recipient, token)
     }
@@ -14923,6 +14927,7 @@ impl CreatorKeysContract {
     ///
     /// - [`ContractError::Unauthorized`] if caller is not the protocol admin
     /// - [`ContractError::InvalidFeeConfig`] if allocation_bps exceeds 10000
+    /// - `ContractError::ParameterOutOfBounds` if the supplied value exceeds the configured bound.
     pub fn set_lp_allocation_bps(
         env: Env,
         admin: Address,
@@ -15274,6 +15279,10 @@ impl CreatorKeysContract {
     ///   fee-free and skips the treasury credit entirely.
     /// - `treasury`: must not be the Stellar zero address, otherwise
     ///   [`ContractError::ZeroAddress`].
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ParameterOutOfBounds` if the supplied value exceeds the configured bound.
     pub fn set_protocol_fee(
         env: Env,
         admin: Address,
@@ -17280,6 +17289,10 @@ impl CreatorKeysContract {
     /// recent buy of that creator's keys with
     /// [`ContractError::AllocationLocked`] and emits a
     /// [`events::LOCKUP_BLOCKED_EVENT_NAME`] event.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ParameterOutOfBounds` if the supplied value exceeds the configured bound.
     pub fn set_lockup_duration(
         env: Env,
         admin: Address,
@@ -20311,6 +20324,7 @@ impl CreatorKeysContract {
     ///
     /// - `ContractError::InvalidFeeConfig`
     /// - `ContractError::Unauthorized`
+    /// - `ContractError::ParameterOutOfBounds` if the supplied value exceeds the configured bound.
     pub fn set_referral_fee_bps(env: Env, admin: Address, bps: u32) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
@@ -22517,6 +22531,7 @@ impl CreatorKeysContract {
     /// - `ContractError::NoKeyHolders`
     /// - `ContractError::NotRegistered`
     ///
+    /// - `ContractError::ActionNotPending` if the action is not in a pending state.
     /// # Events
     ///
     /// Emits `MergeProposed`.
@@ -24104,6 +24119,7 @@ impl CreatorKeysContract {
     ///
     /// - [`ContractError::Unauthorized`] if `admin` is not the protocol admin.
     /// - [`ContractError::NotPositiveAmount`] if `threshold_secs` is zero.
+    /// - `ContractError::ParameterOutOfBounds` if the supplied value exceeds the configured bound.
     pub fn set_oracle_staleness_threshold(
         env: Env,
         admin: Address,
@@ -25590,6 +25606,7 @@ impl CreatorKeysContract {
     ///
     /// - [`GovernanceError::UnauthorizedActor`] for a non-admin caller.
     /// - [`GovernanceError::PolicyUpdatePending`] if another update is queued.
+    /// - `GovernanceError::MalformedAction` if the action or its derived execution deadline is malformed or unrepresentable.
     pub fn propose_policy_update_v2(
         env: Env,
         admin: Address,
@@ -25646,6 +25663,12 @@ impl CreatorKeysContract {
 
     /// Apply a matured policy update (protocol admin only). Revoking a rule
     /// immediately affects every queued action targeting that pair.
+    ///
+    /// # Errors
+    ///
+    /// - `GovernanceError::NoPolicyUpdate` if no policy update is queued.
+    /// - `GovernanceError::TimelockNotElapsed` if the timelock has not elapsed.
+    /// - `GovernanceError::UnauthorizedActor` if the actor is not an authorized governance actor.
     pub fn execute_policy_update_v2(env: Env, admin: Address) -> Result<(), GovernanceError> {
         admin.require_auth();
         if !governance_v2::is_protocol_admin(&env, &admin) {
@@ -25684,6 +25707,11 @@ impl CreatorKeysContract {
     }
 
     /// Discard the queued policy update without applying it (protocol admin only).
+    ///
+    /// # Errors
+    ///
+    /// - `GovernanceError::NoPolicyUpdate` if no policy update is queued.
+    /// - `GovernanceError::UnauthorizedActor` if the actor is not an authorized governance actor.
     pub fn cancel_policy_update_v2(env: Env, admin: Address) -> Result<(), GovernanceError> {
         admin.require_auth();
         if !governance_v2::is_protocol_admin(&env, &admin) {
@@ -25718,6 +25746,7 @@ impl CreatorKeysContract {
     /// - [`GovernanceError::MalformedAction`] / [`GovernanceError::UnsupportedActionVersion`].
     /// - [`GovernanceError::NonceMismatch`] / [`GovernanceError::ActionAlreadyExists`].
     /// - [`GovernanceError::UnauthorizedActor`] if the proposer is not a governance actor.
+    /// - `GovernanceError::ActionExpired` if the action has expired or is already expired when proposed.
     pub fn propose_governance_action_v2(
         env: Env,
         proposer: Address,
@@ -25797,6 +25826,10 @@ impl CreatorKeysContract {
     /// `threshold`. A signer-set change invalidates prior approvals; an admin
     /// whose approval went stale may approve again under the new version.
     ///
+    ///
+    /// # Authorization
+    ///
+    /// `approver` must authorize the call.
     /// # Errors
     ///
     /// - [`GovernanceError::UnauthorizedActor`] if not a current multisig admin.
@@ -25863,12 +25896,18 @@ impl CreatorKeysContract {
     /// its prior state so it can be retried after the policy is restored (or
     /// explicitly terminalised via `mark_policy_denied_v2` / `expire_governance_action_v2`).
     ///
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
     /// # Errors
     ///
     /// - [`GovernanceError::ThresholdNotReached`] while approvals are pending.
     /// - [`GovernanceError::TimelockNotElapsed`] before `execution_not_before`.
     /// - [`GovernanceError::ActionExpired`] / [`GovernanceError::TargetDenied`] /
     ///   [`GovernanceError::PolicyNotConfigured`] on stale or denied actions.
+    /// - `GovernanceError::ActionNotPending` if the action is not in a pending state.
+    /// - `GovernanceError::UnauthorizedActor` if the actor is not an authorized governance actor.
     pub fn execute_governance_action_v2(
         env: Env,
         caller: Address,
@@ -25918,6 +25957,15 @@ impl CreatorKeysContract {
     /// with [`CancellationReason::Admin`] or [`CancellationReason::Superseded`].
     /// Cancellation is terminal and cannot be undone; a fresh action (new
     /// nonce) is required to resubmit.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `GovernanceError::ActionNotPending` if the action is not in a pending state.
+    /// - `GovernanceError::UnauthorizedActor` if the actor is not an authorized governance actor.
     pub fn cancel_governance_action_v2(
         env: Env,
         caller: Address,
@@ -25999,6 +26047,10 @@ impl CreatorKeysContract {
     /// If the rule currently allows execution the function returns
     /// [`GovernanceError::TargetDenied`] — use `execute_governance_action_v2`
     /// instead.
+    ///
+    /// # Errors
+    ///
+    /// - `GovernanceError::ActionNotPending` if the action is not in a pending state.
     pub fn mark_policy_denied_v2(env: Env, action_hash: BytesN<32>) -> Result<(), GovernanceError> {
         let mut record = governance_v2::read_record(&env, &action_hash)?;
         if record.state != ActionState::Pending && record.state != ActionState::Ready {

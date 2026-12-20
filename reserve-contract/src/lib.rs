@@ -28,6 +28,11 @@ pub struct ReserveContract;
 
 #[contractimpl]
 impl ReserveContract {
+    /// Initializes the contract by storing `admin` as the administrator.
+    ///
+    /// # Errors
+    ///
+    /// - `ReserveError::AlreadyInitialized` if an administrator is already stored.
     pub fn initialize(env: Env, admin: Address) -> Result<(), ReserveError> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(ReserveError::AlreadyInitialized);
@@ -38,6 +43,11 @@ impl ReserveContract {
     }
 
     /// Accrues 5% of the swap fee amount into the reserve for `key_id`.
+    ///
+    /// # Errors
+    ///
+    /// - `ReserveError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
+    /// - `ReserveError::NotPositiveAmount` if the amount does not satisfy the operation's positivity requirement.
     pub fn accrue_reserve(
         env: Env,
         key_id: Address,
@@ -64,6 +74,17 @@ impl ReserveContract {
     }
 
     /// Deploys reserve to the bonding curve, up to 50% of its current reserve.
+    ///
+    /// # Authorization
+    ///
+    /// The stored administrator address must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReserveError::ExceedsDeploymentCap` if the operation's required precondition is not satisfied.
+    /// - `ReserveError::InsufficientReserve` if the operation's required precondition is not satisfied.
+    /// - `ReserveError::NotInitialized` if required contract configuration has not been initialized or stored.
+    /// - `ReserveError::NotPositiveAmount` if the amount does not satisfy the operation's positivity requirement.
     pub fn deploy_reserve(env: Env, key_id: Address, amount: i128) -> Result<(), ReserveError> {
         let stored_admin: Address = env
             .storage()
@@ -95,18 +116,31 @@ impl ReserveContract {
         Ok(())
     }
 
+    /// Returns the stored reserve balance for `key_id`, or `0` if no balance is stored.
     pub fn get_reserve_balance(env: Env, key_id: Address) -> i128 {
         read_reserve_balance(&env, &key_id)
     }
 
+    /// Stores the outstanding liabilities amount. Negative amounts are rejected; zero is accepted.
+    ///
+    /// # Authorization
+    ///
+    /// The stored administrator address must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReserveError::NotInitialized` if no administrator is stored.
+    /// - `ReserveError::NotPositiveAmount` if `amount` is negative.
     pub fn set_outstanding_liabilities(env: Env, amount: i128) -> Result<(), ReserveError> {
         let admin: Address = env.storage().instance().get(&DataKey::Admin).ok_or(ReserveError::NotInitialized)?;
         admin.require_auth(); if amount < 0 { return Err(ReserveError::NotPositiveAmount); }
         env.storage().instance().set(&DataKey::Liabilities, &amount); Ok(())
     }
 
+    /// Returns the stored aggregate reserve total, or `0` if no total is stored.
     pub fn total_reserves(env: Env) -> i128 { env.storage().instance().get(&DataKey::TotalReserve).unwrap_or(0) }
 
+    /// Returns `false` for negative liabilities; otherwise returns whether the stored aggregate reserves are greater than or equal to `liabilities`.
     pub fn is_solvent(env: Env, liabilities: i128) -> bool {
         if liabilities < 0 { return false; }
         let reserves: i128 = env.storage().instance().get(&DataKey::TotalReserve).unwrap_or(0);
