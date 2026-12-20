@@ -68,12 +68,13 @@ fn quote(m: &KeyMarket, i: &SwapItem) -> Result<SwapResult, Error> {
         .ok_or(Error::Overflow)?
         / 10_000;
     let out = i.amount.checked_mul(p).ok_or(Error::Overflow)? / 1_000_000;
-    let impact = if m.liquidity <= 0 {
+    // INV-SLP-001: impact is computed identically in quote and batch_swap.
+    // Use checked multiplication to avoid silent overflow on large amounts.
+    let impact: u32 = if m.liquidity <= 0 {
         10_000
     } else {
-        i.amount
-            .checked_mul(10_000)
-            .ok_or(Error::Overflow)?
+        let numer = i.amount.checked_mul(10_000).ok_or(Error::Overflow)?;
+        numer
             .checked_div(m.liquidity)
             .ok_or(Error::InvalidMarket)?
             .min(10_000) as u32

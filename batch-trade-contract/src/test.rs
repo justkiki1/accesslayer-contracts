@@ -1,14 +1,3 @@
-extern crate std;
-
-use crate::{BatchTradeContract, BatchTradeContractClient, Direction, Error, KeyMarket, SwapItem};
-use soroban_sdk::{testutils::Address as _, Address, Env};
-
-fn item(env: &Env, key_id: Address, amount: i128, max_slippage_bps: u32) -> SwapItem {
-    SwapItem {
-        key_id,
-        amount,
-        direction: Direction::Buy,
-        max_slippage_bps,
 use crate::{BatchTradeContract, BatchTradeContractClient, Direction, Error, KeyMarket, SwapItem};
 use soroban_sdk::{
     testutils::{Address as _, Events},
@@ -41,7 +30,7 @@ fn quotes_match_batch_execution_and_market_overrides() {
             fee_bps: 100,
         },
     );
-    let items = soroban_sdk::vec![&env, item(&env, key.clone(), 100_000, 1_000)];
+    let items = soroban_sdk::vec![&env, item(&env, &key, 100_000, 1_000)];
     let quote = client.get_batch_quote(&items).get(0).unwrap();
     assert_eq!(quote.output, 199_000);
     assert_eq!(client.batch_swap(&caller, &items).get(0).unwrap(), quote);
@@ -63,16 +52,19 @@ fn invalid_amounts_and_slippage_are_rejected() {
             fee_bps: 0,
         },
     );
-    let zero = soroban_sdk::vec![&env, item(&env, key.clone(), 0, 10_000)];
+    let zero = soroban_sdk::vec![&env, item(&env, &key, 0, 10_000)];
     assert_eq!(
         client.try_get_batch_quote(&zero),
         Err(Ok(Error::InvalidAmount))
     );
-    let too_slippy = soroban_sdk::vec![&env, item(&env, key, 100_000, 0)];
+    let too_slippy = soroban_sdk::vec![&env, item(&env, &key, 100_000, 0)];
     assert_eq!(
         client.try_batch_swap(&Address::generate(&env), &too_slippy),
         Err(Ok(Error::SlippageExceeded))
     );
+}
+
+#[test]
 fn batch_swap_quotes_duplicate_legs_without_partial_execution() {
     let env = Env::default();
     env.mock_all_auths();

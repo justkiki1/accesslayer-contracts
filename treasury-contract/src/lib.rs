@@ -2,7 +2,7 @@
 
 use common::{FeeReceiverClient, FeeSplit};
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, Address, Env, Symbol, Vec,
+    contract, contracterror, contractimpl, contracttype, Address, Env, String, Symbol, Vec,
 };
 
 pub const BPS_DENOMINATOR: u32 = 10_000;
@@ -14,6 +14,13 @@ pub enum DataKey {
     Balance,
     Epoch,
     EpochHistory(u32),
+    Collector(Address),
+    TreasuryDest,
+    LpPool,
+    StakingPool,
+    Split,
+    DestBalance(Address),
+    MigratedBalance(Address),
     // Appended so existing Admin/Balance/Epoch entries keep their layout.
     Liability(LiabilityKey),
     TotalLiabilities,
@@ -43,13 +50,6 @@ pub struct TreasuryPosition {
     pub balance: i128,
     pub liabilities: i128,
     pub spendable: i128,
-    Collector(Address),
-    TreasuryDest,
-    LpPool,
-    StakingPool,
-    Split,
-    DestBalance(Address),
-    MigratedBalance(Address),
 }
 
 #[contracttype]
@@ -72,6 +72,12 @@ pub enum TreasuryError {
     ArithmeticOverflow = 6,
     InsufficientBalance = 7,
     LengthMismatch = 8,
+    /// A distribution would spend funds already reserved as a liability.
+    InsufficientSpendableBalance = 9,
+    /// Reserving this liability would exceed the collected treasury balance.
+    ReserveExceedsBalance = 10,
+    /// Releasing more than was reserved for this liability key.
+    ReleaseExceedsReserved = 11,
 }
 
 fn validate_split(split: &FeeSplit) -> bool {
@@ -83,6 +89,25 @@ fn validate_split(split: &FeeSplit) -> bool {
             .checked_add(split.lp_bps)
             .and_then(|v| v.checked_add(split.staking_bps))
             == Some(BPS_DENOMINATOR)
+}
+
+fn stored_balance(env: &Env) -> i128 {
+    env.storage().instance().get(&DataKey::Balance).unwrap_or(0)
+}
+
+fn total_liabilities(env: &Env) -> i128 {
+    env.storage()
+        .instance()
+        .get(&DataKey::TotalLiabilities)
+        .unwrap_or(0)
+}
+
+fn spendable(env: &Env) -> i128 {
+    // Saturating: a stale or over-reserved ledger can never yield a negative
+    // spendable amount, and callers see zero rather than a wrapped value.
+    stored_balance(env)
+        .saturating_sub(total_liabilities(env))
+        .max(0)
 }
 
 fn require_admin(env: &Env, caller: &Address) -> Result<(), TreasuryError> {
@@ -101,35 +126,6 @@ fn require_admin(env: &Env, caller: &Address) -> Result<(), TreasuryError> {
 #[contract]
 pub struct TreasuryContract;
 
-fn require_admin(env: &Env, admin: &Address) {
-    admin.require_auth();
-    let stored: Address = env
-        .storage()
-        .instance()
-        .get(&DataKey::Admin)
-        .expect("Not initialized");
-    if &stored != admin {
-        panic!("Unauthorized");
-    }
-}
-
-fn balance(env: &Env) -> i128 {
-    env.storage().instance().get(&DataKey::Balance).unwrap_or(0)
-}
-
-fn total_liabilities(env: &Env) -> i128 {
-    env.storage()
-        .instance()
-        .get(&DataKey::TotalLiabilities)
-        .unwrap_or(0)
-}
-
-fn spendable(env: &Env) -> i128 {
-    // Saturating: a stale or over-reserved ledger can never yield a negative
-    // spendable amount, and callers see zero rather than a wrapped value.
-    balance(env).saturating_sub(total_liabilities(env)).max(0)
-}
-
 #[contractimpl]
 impl TreasuryContract {
     pub fn initialize(env: Env, admin: Address) -> Result<(), TreasuryError> {
@@ -139,7 +135,9 @@ impl TreasuryContract {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Balance, &0i128);
         env.storage().instance().set(&DataKey::Epoch, &0u32);
-        env.storage().instance().set(&DataKey::TotalLiabilities, &0i128);
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalLiabilities, &0i128);
         env.storage().instance().set(
             &DataKey::Split,
             &FeeSplit {
@@ -199,11 +197,14 @@ impl TreasuryContract {
     }
 
     pub fn get_split(env: Env) -> FeeSplit {
-        env.storage().instance().get(&DataKey::Split).unwrap_or(FeeSplit {
-            treasury_bps: BPS_DENOMINATOR,
-            lp_bps: 0,
-            staking_bps: 0,
-        })
+        env.storage()
+            .instance()
+            .get(&DataKey::Split)
+            .unwrap_or(FeeSplit {
+                treasury_bps: BPS_DENOMINATOR,
+                lp_bps: 0,
+                staking_bps: 0,
+            })
     }
 
     /// Canonical fee collection entrypoint.
@@ -230,9 +231,6 @@ impl TreasuryContract {
             return Err(TreasuryError::InvalidAmount);
         }
 
-        let current = balance(&env);
-        let updated = current.checked_add(amount).expect("Balance overflow");
-        env.storage().instance().set(&DataKey::Balance, &updated);
         let split = Self::get_split(env.clone());
         let treasury_amount = amount
             .checked_mul(split.treasury_bps as i128)
@@ -264,7 +262,8 @@ impl TreasuryContract {
                 }
                 let dest: Address = env.storage().instance().get(&dest_key).unwrap();
                 if dest == self_addr {
-                    let balance: i128 = env.storage().instance().get(&DataKey::Balance).unwrap_or(0);
+                    let balance: i128 =
+                        env.storage().instance().get(&DataKey::Balance).unwrap_or(0);
                     let updated = balance
                         .checked_add(value)
                         .ok_or(TreasuryError::ArithmeticOverflow)?;
@@ -345,8 +344,10 @@ impl TreasuryContract {
             &updated_migrated,
         );
 
-        env.events()
-            .publish((Symbol::new(&env, "BalanceMigrated"), source_contract), amount);
+        env.events().publish(
+            (Symbol::new(&env, "BalanceMigrated"), source_contract),
+            amount,
+        );
         Ok(())
     }
 
@@ -357,18 +358,16 @@ impl TreasuryContract {
             .unwrap_or(0)
     }
 
-    /// Reserves `amount` against collected fees for an already-incurred
-    /// obligation. Reserved funds are excluded from `spendable` immediately.
     pub fn reserve_liability(
         env: Env,
         admin: Address,
         kind: LiabilityKind,
         reference: String,
         amount: i128,
-    ) {
-        require_admin(&env, &admin);
+    ) -> Result<(), TreasuryError> {
+        require_admin(&env, &admin)?;
         if amount <= 0 {
-            panic!("Amount must be positive");
+            return Err(TreasuryError::InvalidAmount);
         }
 
         let key = LiabilityKey {
@@ -380,15 +379,17 @@ impl TreasuryContract {
             .instance()
             .get(&DataKey::Liability(key.clone()))
             .unwrap_or(0);
-        let updated = existing.checked_add(amount).expect("Liability overflow");
+        let updated = existing
+            .checked_add(amount)
+            .ok_or(TreasuryError::ArithmeticOverflow)?;
 
         // Obligations are only reserved against fees already collected. This
         // keeps the invariant `total_liabilities <= balance` at every commit.
         let next_total = total_liabilities(&env)
             .checked_add(amount)
-            .expect("Liability overflow");
-        if next_total > balance(&env) {
-            panic!("Reserve exceeds treasury balance");
+            .ok_or(TreasuryError::ArithmeticOverflow)?;
+        if next_total > stored_balance(&env) {
+            return Err(TreasuryError::ReserveExceedsBalance);
         }
 
         env.storage()
@@ -398,28 +399,22 @@ impl TreasuryContract {
             .instance()
             .set(&DataKey::TotalLiabilities, &next_total);
         env.events().publish(
-            (
-                Symbol::new(&env, "LiabilityReserved"),
-                kind,
-                reference,
-            ),
+            (Symbol::new(&env, "LiabilityReserved"), kind, reference),
             amount,
         );
+        Ok(())
     }
 
-    /// Releases a reservation only after the obligation has been settled from
-    /// another account or cancelled. On a failed transfer the reservation must
-    /// be left in place so the funds remain protected for a retry.
     pub fn release_liability(
         env: Env,
         admin: Address,
         kind: LiabilityKind,
         reference: String,
         amount: i128,
-    ) {
-        require_admin(&env, &admin);
+    ) -> Result<(), TreasuryError> {
+        require_admin(&env, &admin)?;
         if amount <= 0 {
-            panic!("Amount must be positive");
+            return Err(TreasuryError::InvalidAmount);
         }
 
         let key = LiabilityKey {
@@ -432,13 +427,11 @@ impl TreasuryContract {
             .get(&DataKey::Liability(key.clone()))
             .unwrap_or(0);
         if amount > existing {
-            panic!("Release exceeds reserved liability");
+            return Err(TreasuryError::ReleaseExceedsReserved);
         }
         let updated = existing - amount;
         if updated == 0 {
-            env.storage()
-                .instance()
-                .remove(&DataKey::Liability(key));
+            env.storage().instance().remove(&DataKey::Liability(key));
         } else {
             env.storage()
                 .instance()
@@ -446,7 +439,7 @@ impl TreasuryContract {
         }
         let next_total = total_liabilities(&env)
             .checked_sub(amount)
-            .expect("Liability underflow");
+            .ok_or(TreasuryError::ArithmeticOverflow)?;
         env.storage()
             .instance()
             .set(&DataKey::TotalLiabilities, &next_total);
@@ -454,6 +447,7 @@ impl TreasuryContract {
             (Symbol::new(&env, "LiabilityReleased"), kind, reference),
             amount,
         );
+        Ok(())
     }
 
     pub fn get_liability(env: Env, kind: LiabilityKind, reference: String) -> i128 {
@@ -471,18 +465,16 @@ impl TreasuryContract {
         spendable(&env)
     }
 
-    /// Single reconciliation view so quote, execution, and read APIs can all
-    /// agree on the same amounts without recomputing them differently.
     pub fn get_treasury_position(env: Env) -> TreasuryPosition {
         TreasuryPosition {
-            balance: balance(&env),
+            balance: stored_balance(&env),
             liabilities: total_liabilities(&env),
             spendable: spendable(&env),
         }
     }
 
     pub fn get_treasury_balance(env: Env) -> i128 {
-        balance(&env)
+        env.storage().instance().get(&DataKey::Balance).unwrap_or(0)
     }
 
     pub fn get_destination_balance(env: Env, destination: Address) -> i128 {
@@ -540,12 +532,6 @@ impl TreasuryContract {
             }
             total_amount = total_amount
                 .checked_add(amount)
-                .expect("Distribution overflow");
-        }
-
-        let current_balance = balance(&env);
-        if total_amount > current_balance {
-            panic!("Insufficient balance");
                 .ok_or(TreasuryError::ArithmeticOverflow)?;
         }
 
@@ -555,13 +541,11 @@ impl TreasuryContract {
         }
         // INV-FEE-006: distributions may only spend unencumbered funds.
         if total_amount > spendable(&env) {
-            panic!("Insufficient spendable balance");
+            return Err(TreasuryError::InsufficientSpendableBalance);
         }
 
-        let updated = current_balance
-            .checked_sub(total_amount)
-            .expect("Insufficient balance");
-        env.storage().instance().set(&DataKey::Balance, &updated);
+        balance -= total_amount;
+        env.storage().instance().set(&DataKey::Balance, &balance);
 
         let epoch: u32 = env.storage().instance().get(&DataKey::Epoch).unwrap_or(0);
         let distribution = EpochDistribution {
