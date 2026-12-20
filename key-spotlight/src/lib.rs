@@ -163,11 +163,7 @@ impl KeySpotlightContract {
     ///
     /// - `ContractError::AdminNotSet` if the operation's required precondition is not satisfied.
     /// - `ContractError::Unauthorised` if the caller or supplied address does not meet the required authorisation check.
-    pub fn set_treasury(
-        env: Env,
-        admin: Address,
-        treasury: Address,
-    ) -> Result<(), ContractError> {
+    pub fn set_treasury(env: Env, admin: Address, treasury: Address) -> Result<(), ContractError> {
         admin.require_auth();
         let stored = read_admin(&env).ok_or(ContractError::AdminNotSet)?;
         if admin != stored {

@@ -629,10 +629,7 @@ impl ProtocolConfigSnapshotContract {
 
     /// Returns the persisted snapshot identified by the stored latest snapshot ID, or `None` if no latest ID or corresponding snapshot is stored.
     pub fn get_latest_snapshot(env: Env) -> Option<ProtocolConfigSnapshot> {
-        let latest_id: u64 = env
-            .storage()
-            .instance()
-            .get(&DataKey::LatestSnapshotId)?;
+        let latest_id: u64 = env.storage().instance().get(&DataKey::LatestSnapshotId)?;
         env.storage()
             .persistent()
             .get(&DataKey::Snapshot(latest_id))

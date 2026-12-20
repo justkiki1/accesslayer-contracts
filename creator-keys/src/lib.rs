@@ -14904,7 +14904,11 @@ impl CreatorKeysContract {
     /// # Authorization
     ///
     /// `recipient` must authorize the call.
-    pub fn claim_unpaid(env: Env, recipient: Address, token: Address) -> Result<i128, ContractError> {
+    pub fn claim_unpaid(
+        env: Env,
+        recipient: Address,
+        token: Address,
+    ) -> Result<i128, ContractError> {
         payouts::claim_deferred(&env, recipient, token)
     }
 
