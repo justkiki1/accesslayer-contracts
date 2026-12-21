@@ -22,7 +22,7 @@
       "name": "badge-contract",
       "crate": "badge-contract",
       "crateDir": "badge-contract",
-      "interfaceSha256": "955aea8f830c2c91d5e9d61d445ced27978768269d9af408585c2961ecd2c787",
+      "interfaceSha256": "46b52c179d0a1f12d30e22cee296f2496b855ffd9ff04fb29157e43cc4425eb2",
       "entrypoints": 16,
       "errorEnums": [
         "BadgeError"
@@ -47,7 +47,7 @@
       "name": "bounty-board",
       "crate": "bounty-board",
       "crateDir": "bounty-board",
-      "interfaceSha256": "4ab339ed02c6b150629202351b90ce2d181b32758baf85a313f51515dfee8cd4",
+      "interfaceSha256": "6b79a178ea5f2f4f95b2a392e35cb8cc8092325c51c0e8703e3b38d696b310f0",
       "entrypoints": 8,
       "errorEnums": [
         "ContractError",
@@ -72,8 +72,8 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
-      "interfaceSha256": "ed958d803cd59f5586af92e46dbf45e1589b0b1faf2886047a2d3b4805d6aaa9",
-      "entrypoints": 573,
+      "interfaceSha256": "5114aabdb958ad05bc5506b484869f739c17016e22c081545d9727c4dca96b4f",
+      "entrypoints": 575,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -330,8 +330,8 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
-      "interfaceSha256": "19589e2acd4c98b3de7e05b75a982c24c07caabe372f6cda062bae249e1c84dc",
-      "entrypoints": 582,
+      "interfaceSha256": "b21a1809a01683aee2ac633d3da601c82849548a9a051c296ccf455508f267c6",
+      "entrypoints": 584,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -357,9 +357,7 @@
         "SwapError",
         "TradeLimitError"
       ],
-      "events": [
-        "key_depl"
-      ]
+      "events": []
     },
     {
       "name": "creator-penalty",
@@ -372,6 +370,22 @@
       ],
       "events": [
         "slash"
+      ]
+    },
+    {
+      "name": "dividend-contract",
+      "crate": "dividend-contract",
+      "crateDir": "dividend-contract",
+      "interfaceSha256": "33bb70cf39e5ee4e3c411b69b4ab22f203deb20275110f69272013433ba1ff3d",
+      "entrypoints": 15,
+      "errorEnums": [
+        "DividendError",
+        "Error"
+      ],
+      "events": [
+        "div_claim",
+        "div_fund",
+        "div_snap"
       ]
     },
     {
@@ -401,6 +415,10 @@
       "events": [
         "buy_cov",
         "claim",
+        "cover",
+        "fund",
+        "init",
+        "surplus",
         "trigger"
       ]
     },
@@ -420,7 +438,7 @@
       "name": "holder-rewards",
       "crate": "holder-rewards",
       "crateDir": "holder-rewards",
-      "interfaceSha256": "84b2612ccc1c26e74111fb1e4fe458e1e33f55b26db93246bdc094c98592d611",
+      "interfaceSha256": "741856e5dc021f8fc7dc99c3d1cb65ba3670a9fe0ac62605f9983d2a25b1ae5a",
       "entrypoints": 10,
       "errorEnums": [
         "ContractError",
@@ -432,7 +450,7 @@
       "name": "keeper-registry",
       "crate": "keeper-registry",
       "crateDir": "keeper-registry",
-      "interfaceSha256": "43231b3359d69609356c3c270fcc37651391bcfb34f420deb1b2e428a1b86664",
+      "interfaceSha256": "31d72082c6d67514eef1b5718be3a52011fd72e8901c94ad06b10ff3a3e32aa9",
       "entrypoints": 11,
       "errorEnums": [
         "Error",
@@ -472,7 +490,7 @@
       "name": "key-dividend-contract",
       "crate": "key-dividend-contract",
       "crateDir": "key-dividend-contract",
-      "interfaceSha256": "f88b13861b934696842302aaa7a1dda07b7fffce4bd8a2937f9c5694dfec6e20",
+      "interfaceSha256": "5aea3577605772c0a1c953fd6b7815facc8b1e39ea1e871f6fa0717ce065a9ff",
       "entrypoints": 5,
       "errorEnums": [
         "Error",
@@ -484,7 +502,7 @@
       "name": "key-health-score",
       "crate": "key-health-score",
       "crateDir": "key-health-score",
-      "interfaceSha256": "4270fa7c88f6e04700f66db0f3447c8d41c1986abfb3efa26346199a8c2d2517",
+      "interfaceSha256": "c92d47a0d554a29859d1f60ab61380b27baea6175603666552eefc3c595b284a",
       "entrypoints": 8,
       "errorEnums": [
         "HealthScoreError"
@@ -645,7 +663,7 @@
       "name": "presale-reservations",
       "crate": "presale-reservations",
       "crateDir": "presale-reservations",
-      "interfaceSha256": "ee69d17a019de9f946cf1ced409fd5ef263f401f1f0a58cbbd955b47d457bec9",
+      "interfaceSha256": "a3d3196f90fc37e6446daf86683f4a573be0050ca1450260e144472009ae10d5",
       "entrypoints": 12,
       "errorEnums": [
         "Error",
@@ -657,7 +675,7 @@
       "name": "protocol-config-snapshot",
       "crate": "protocol-config-snapshot",
       "crateDir": "protocol-config-snapshot",
-      "interfaceSha256": "c4966810a9be433fb5eff919c2d99e3b659e99d600f690a3a8a24df1b1e10b8a",
+      "interfaceSha256": "7434875895b1afe82678a17806de0837c27883812403a9272b54f41aa0f8d943",
       "entrypoints": 8,
       "errorEnums": [
         "Error",
@@ -698,32 +716,37 @@
       "name": "referral-contract",
       "crate": "referral-contract",
       "crateDir": "referral-contract",
-      "interfaceSha256": "117ed135fd896574f0d2e58f1ee3b26f34abf045ae8d9ce21e353ee34f0bcc65",
+      "interfaceSha256": "4e78c56f644a6ae26cf9849a2eb1f5cf665b30383364febdc45b6764717719f2",
       "entrypoints": 30,
       "errorEnums": [
         "ContractError"
       ],
       "events": [
+        "admin",
+        "first_tr",
         "init",
+        "init_adm",
         "ref_clm",
         "ref_dist",
+        "ref_reg",
         "ref_rwd",
-        "tier_upg"
+        "sweep",
+        "tier_cfg",
+        "tier_upg",
+        "trade",
+        "vol_adj"
       ]
     },
     {
       "name": "reserve-contract",
       "crate": "reserve-contract",
       "crateDir": "reserve-contract",
-      "interfaceSha256": "13dbc0961ba60aba3c62673ca17a40ed4f939419f789200d5ad8baa7ed5f356e",
+      "interfaceSha256": "05afa313fa95be61ac36d4ae77ad41e8348c43ab0b75734029d7b58659721dfa",
       "entrypoints": 7,
       "errorEnums": [
         "ReserveError"
       ],
-      "events": [
-        "ReserveAccrued",
-        "ReserveDeployed"
-      ]
+      "events": []
     },
     {
       "name": "safe-mode-contract",
@@ -769,13 +792,15 @@
       "name": "signed-quote-execution",
       "crate": "signed-quote-execution",
       "crateDir": "signed-quote-execution",
-      "interfaceSha256": "d9e21f9ede1bdfcefc692d828b8dbfde5c5e547ce39bc47ee7463d1157b94c75",
-      "entrypoints": 12,
+      "interfaceSha256": "38c9f0889fb77371595746d53272bece09545e38b29d17cc61f57679874f2aea",
+      "entrypoints": 14,
       "errorEnums": [
         "Error",
         "QuoteError"
       ],
-      "events": []
+      "events": [
+        "fees_set"
+      ]
     },
     {
       "name": "social-metadata-contract",
@@ -851,7 +876,7 @@
       "name": "treasury-contract",
       "crate": "treasury-contract",
       "crateDir": "treasury-contract",
-      "interfaceSha256": "3354781ee6756c7527ebc5c0002c63ed0eacfaf33a57480f0e657865c1223f57",
+      "interfaceSha256": "9067ff0e3c88dfd6307c9a1b9e92226a1e463af1f9d7bf7411e4b6442c267022",
       "entrypoints": 21,
       "errorEnums": [
         "Error",
@@ -928,10 +953,5 @@
       ]
     }
   ],
-  "skipped": [
-    {
-      "crate": "dividend-contract",
-      "reason": "wasm build failed"
-    }
-  ]
+  "skipped": []
 }

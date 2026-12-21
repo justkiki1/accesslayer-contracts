@@ -2,8 +2,7 @@
 
 use common::guard::ReentrancyGuard;
 use soroban_sdk::{
-    contract, contractclient, contracterror, contractimpl, contracttype, token::TokenClient,
-    Address, Env, Vec,
+    contract, contractclient, contracterror, contractimpl, contracttype, Address, Env, Vec,
 };
 
 pub mod events;
@@ -458,6 +457,7 @@ impl HolderRewardsContract {
     /// - [`ContractError::NoAllocation`] if the wallet held no keys at the
     ///   snapshot block.
     /// - `ContractError::Overflow` if an arithmetic operation overflows or underflows.
+    /// - `ContractError::UnsupportedToken`
     pub fn claim_airdrop(
         env: Env,
         airdrop_id: u64,
@@ -483,11 +483,14 @@ impl HolderRewardsContract {
             .ok_or(ContractError::Overflow)?;
         write_airdrop(&env, &airdrop);
 
-        TokenClient::new(&env, &airdrop.reward_token).transfer(
+        common::transfer_exact(
+            &env,
+            &airdrop.reward_token,
             &env.current_contract_address(),
             &caller,
-            &amount,
-        );
+            amount,
+        )
+        .map_err(|_| ContractError::UnsupportedToken)?;
 
         env.events().publish(
             events::airdrop_claimed_topics(&env, &airdrop.key_id, &caller),

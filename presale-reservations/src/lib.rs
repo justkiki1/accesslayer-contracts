@@ -26,6 +26,12 @@ pub const RESERVED_EVENT: &str = "reserved";
 pub const RESERVATION_CANCELLED_EVENT: &str = "reservation_cancelled";
 pub const RESERVATION_CONVERTED_EVENT: &str = "reservation_converted";
 pub const RESERVATION_REFUNDED_EVENT: &str = "reservation_refunded";
+pub const INITIALIZED_EVENT: &str = "initialized";
+pub const RESERVATIONS_OPENED_EVENT: &str = "reservations_opened";
+pub const LAUNCH_CONFIGURED_EVENT: &str = "launch_configured";
+pub const KEYS_FUNDED_EVENT: &str = "keys_funded";
+pub const PUBLIC_PURCHASE_EVENT: &str = "public_purchase";
+pub const PROCEEDS_WITHDRAWN_EVENT: &str = "proceeds_withdrawn";
 
 const BPS_DENOMINATOR: i128 = 10_000;
 
@@ -50,6 +56,7 @@ pub enum ReservationError {
     ConversionWindowClosed = 15,
     InsufficientKeys = 16,
     ArithmeticOverflow = 17,
+    UnsupportedToken = 18,
 }
 
 pub use common::keys::presale_reservations::DataKey;
@@ -92,6 +99,48 @@ pub struct ReservationEvent {
     pub amount: i128,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct InitializedEvent {
+    pub payment_token: Address,
+    pub key_token: Address,
+    pub treasury: Address,
+    pub royalty_recipient: Address,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct ReservationsOpenedEvent {
+    pub max_reservations: u32,
+    pub deposit_per_key: i128,
+    pub end_ledger: u32,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct LaunchConfiguredEvent {
+    pub launch_price: i128,
+    pub max_per_wallet: u32,
+    pub public_open_ledger: u32,
+    pub cancellation_fee_bps: u32,
+    pub protocol_fee_bps: u32,
+    pub royalty_bps: u32,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct KeysFundedEvent {
+    pub amount: i128,
+    /// Escrowed key balance after funding.
+    pub available_keys: i128,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct ProceedsWithdrawnEvent {
+    pub amount: i128,
+}
+
 #[contract]
 pub struct PresaleReservationsContract;
 
@@ -125,6 +174,15 @@ impl PresaleReservationsContract {
         instance.set(&DataKey::KeyToken, &key_token);
         instance.set(&DataKey::Treasury, &treasury);
         instance.set(&DataKey::RoyaltyRecipient, &royalty_recipient);
+        env.events().publish(
+            (Symbol::new(&env, INITIALIZED_EVENT), admin),
+            InitializedEvent {
+                payment_token,
+                key_token,
+                treasury,
+                royalty_recipient,
+            },
+        );
         Ok(())
     }
 
@@ -157,10 +215,11 @@ impl PresaleReservationsContract {
         if env.storage().persistent().has(&key) {
             return Err(ReservationError::AlreadyOpen);
         }
+        let sale_creator = creator;
         env.storage().persistent().set(
             &key,
             &SaleConfig {
-                creator,
+                creator: sale_creator.clone(),
                 key_id: key_id.clone(),
                 max_reservations,
                 deposit_per_key,
@@ -176,6 +235,18 @@ impl PresaleReservationsContract {
                 cancellation_fee_bps: 0,
                 protocol_fee_bps: 0,
                 royalty_bps: 0,
+            },
+        );
+        env.events().publish(
+            (
+                Symbol::new(&env, RESERVATIONS_OPENED_EVENT),
+                sale_creator,
+                key_id,
+            ),
+            ReservationsOpenedEvent {
+                max_reservations,
+                deposit_per_key,
+                end_ledger,
             },
         );
         Ok(())
@@ -205,7 +276,7 @@ impl PresaleReservationsContract {
         royalty_bps: u32,
     ) -> Result<(), ReservationError> {
         Self::require_initialized(&env)?;
-        let key = DataKey::Sale(key_id);
+        let key = DataKey::Sale(key_id.clone());
         let mut sale: SaleConfig = env
             .storage()
             .persistent()
@@ -232,6 +303,17 @@ impl PresaleReservationsContract {
         sale.protocol_fee_bps = protocol_fee_bps;
         sale.royalty_bps = royalty_bps;
         env.storage().persistent().set(&key, &sale);
+        env.events().publish(
+            (Symbol::new(&env, LAUNCH_CONFIGURED_EVENT), creator, key_id),
+            LaunchConfiguredEvent {
+                launch_price,
+                max_per_wallet,
+                public_open_ledger,
+                cancellation_fee_bps,
+                protocol_fee_bps,
+                royalty_bps,
+            },
+        );
         Ok(())
     }
 
@@ -248,6 +330,7 @@ impl PresaleReservationsContract {
     /// - `ReservationError::InvalidAmount`
     /// - `ReservationError::ArithmeticOverflow`
     /// - `ReservationError::NotInitialized`
+    /// - `ReservationError::UnsupportedToken`
     pub fn fund_keys(
         env: Env,
         creator: Address,
@@ -273,16 +356,27 @@ impl PresaleReservationsContract {
             .instance()
             .get(&DataKey::KeyToken)
             .ok_or(ReservationError::NotInitialized)?;
-        token::Client::new(&env, &key_token).transfer(
+        common::transfer_exact(
+            &env,
+            &key_token,
             &creator,
             &env.current_contract_address(),
-            &amount,
-        );
+            amount,
+        )
+        .map_err(|_| ReservationError::UnsupportedToken)?;
         sale.available_keys = sale
             .available_keys
             .checked_add(amount)
             .ok_or(ReservationError::ArithmeticOverflow)?;
+        let available_keys = sale.available_keys;
         env.storage().persistent().set(&key, &sale);
+        env.events().publish(
+            (Symbol::new(&env, KEYS_FUNDED_EVENT), creator, key_id),
+            KeysFundedEvent {
+                amount,
+                available_keys,
+            },
+        );
         Ok(())
     }
 
@@ -302,6 +396,7 @@ impl PresaleReservationsContract {
     /// - `ReservationError::ArithmeticOverflow`
     /// - `ReservationError::CapacityExceeded`
     /// - `ReservationError::NotInitialized`
+    /// - `ReservationError::UnsupportedToken`
     pub fn reserve(
         env: Env,
         buyer: Address,
@@ -345,11 +440,14 @@ impl PresaleReservationsContract {
             .instance()
             .get(&DataKey::PaymentToken)
             .ok_or(ReservationError::NotInitialized)?;
-        token::Client::new(&env, &payment_token).transfer(
+        common::transfer_exact(
+            &env,
+            &payment_token,
             &buyer,
             &env.current_contract_address(),
-            &deposit,
-        );
+            deposit,
+        )
+        .map_err(|_| ReservationError::UnsupportedToken)?;
         env.storage()
             .persistent()
             .set(&reservation_key, &Reservation { quantity, deposit });
@@ -384,6 +482,7 @@ impl PresaleReservationsContract {
     /// - `ReservationError::NoReservation`
     /// - `ReservationError::ArithmeticOverflow`
     /// - `ReservationError::NotInitialized`
+    /// - `ReservationError::UnsupportedToken`
     pub fn cancel_reservation(
         env: Env,
         buyer: Address,
@@ -430,14 +529,16 @@ impl PresaleReservationsContract {
             .get(&DataKey::PaymentToken)
             .ok_or(ReservationError::NotInitialized)?;
         let contract = env.current_contract_address();
-        token::Client::new(&env, &payment_token).transfer(&contract, &buyer, &refund);
+        common::transfer_exact(&env, &payment_token, &contract, &buyer, refund)
+            .map_err(|_| ReservationError::UnsupportedToken)?;
         if fee > 0 {
             let treasury: Address = env
                 .storage()
                 .instance()
                 .get(&DataKey::Treasury)
                 .ok_or(ReservationError::NotInitialized)?;
-            token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &fee);
+            common::transfer_exact(&env, &payment_token, &contract, &treasury, fee)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
 
         env.events().publish(
@@ -471,6 +572,7 @@ impl PresaleReservationsContract {
     /// - `ReservationError::InsufficientKeys`
     /// - `ReservationError::ArithmeticOverflow`
     /// - `ReservationError::NotInitialized`
+    /// - `ReservationError::UnsupportedToken`
     pub fn convert(env: Env, buyer: Address, key_id: Address) -> Result<i128, ReservationError> {
         Self::require_initialized(&env)?;
         buyer.require_auth();
@@ -542,20 +644,24 @@ impl PresaleReservationsContract {
             .ok_or(ReservationError::NotInitialized)?;
         let contract = env.current_contract_address();
         if due > 0 {
-            token::Client::new(&env, &payment_token).transfer(&buyer, &contract, &due);
+            common::transfer_exact(&env, &payment_token, &buyer, &contract, due)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
         if excess > 0 {
-            token::Client::new(&env, &payment_token).transfer(&contract, &buyer, &excess);
+            common::transfer_exact(&env, &payment_token, &contract, &buyer, excess)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
         let key_amount = reservation.quantity as i128;
-        token::Client::new(&env, &key_token).transfer(&contract, &buyer, &key_amount);
+        common::transfer_exact(&env, &key_token, &contract, &buyer, key_amount)
+            .map_err(|_| ReservationError::UnsupportedToken)?;
         if protocol_fee > 0 {
             let treasury: Address = env
                 .storage()
                 .instance()
                 .get(&DataKey::Treasury)
                 .ok_or(ReservationError::NotInitialized)?;
-            token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &protocol_fee);
+            common::transfer_exact(&env, &payment_token, &contract, &treasury, protocol_fee)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
         if royalty_fee > 0 {
             let recipient: Address = env
@@ -563,7 +669,8 @@ impl PresaleReservationsContract {
                 .instance()
                 .get(&DataKey::RoyaltyRecipient)
                 .ok_or(ReservationError::NotInitialized)?;
-            token::Client::new(&env, &payment_token).transfer(&contract, &recipient, &royalty_fee);
+            common::transfer_exact(&env, &payment_token, &contract, &recipient, royalty_fee)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
 
         env.events().publish(
@@ -592,6 +699,7 @@ impl PresaleReservationsContract {
     /// - `ReservationError::ConversionWindowClosed`
     /// - `ReservationError::NoReservation`
     /// - `ReservationError::NotInitialized`
+    /// - `ReservationError::UnsupportedToken`
     pub fn refund_unconverted(
         env: Env,
         buyer: Address,
@@ -628,11 +736,14 @@ impl PresaleReservationsContract {
             .instance()
             .get(&DataKey::PaymentToken)
             .ok_or(ReservationError::NotInitialized)?;
-        token::Client::new(&env, &payment_token).transfer(
+        common::transfer_exact(
+            &env,
+            &payment_token,
             &env.current_contract_address(),
             &buyer,
-            &reservation.deposit,
-        );
+            reservation.deposit,
+        )
+        .map_err(|_| ReservationError::UnsupportedToken)?;
 
         env.events().publish(
             (Symbol::new(&env, RESERVATION_REFUNDED_EVENT), buyer, key_id),
@@ -658,6 +769,7 @@ impl PresaleReservationsContract {
     /// - `ReservationError::InsufficientKeys`
     /// - `ReservationError::ArithmeticOverflow`
     /// - `ReservationError::NotInitialized`
+    /// - `ReservationError::UnsupportedToken`
     pub fn public_buy(
         env: Env,
         buyer: Address,
@@ -669,7 +781,7 @@ impl PresaleReservationsContract {
         if quantity == 0 {
             return Err(ReservationError::InvalidAmount);
         }
-        let key = DataKey::Sale(key_id);
+        let key = DataKey::Sale(key_id.clone());
         let mut sale: SaleConfig = env
             .storage()
             .persistent()
@@ -710,15 +822,18 @@ impl PresaleReservationsContract {
             .ok_or(ReservationError::NotInitialized)?;
         let contract = env.current_contract_address();
         let key_amount = quantity as i128;
-        token::Client::new(&env, &payment_token).transfer(&buyer, &contract, &gross);
-        token::Client::new(&env, &key_token).transfer(&contract, &buyer, &key_amount);
+        common::transfer_exact(&env, &payment_token, &buyer, &contract, gross)
+            .map_err(|_| ReservationError::UnsupportedToken)?;
+        common::transfer_exact(&env, &key_token, &contract, &buyer, key_amount)
+            .map_err(|_| ReservationError::UnsupportedToken)?;
         if protocol_fee > 0 {
             let treasury: Address = env
                 .storage()
                 .instance()
                 .get(&DataKey::Treasury)
                 .ok_or(ReservationError::NotInitialized)?;
-            token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &protocol_fee);
+            common::transfer_exact(&env, &payment_token, &contract, &treasury, protocol_fee)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
         if royalty_fee > 0 {
             let recipient: Address = env
@@ -726,8 +841,16 @@ impl PresaleReservationsContract {
                 .instance()
                 .get(&DataKey::RoyaltyRecipient)
                 .ok_or(ReservationError::NotInitialized)?;
-            token::Client::new(&env, &payment_token).transfer(&contract, &recipient, &royalty_fee);
+            common::transfer_exact(&env, &payment_token, &contract, &recipient, royalty_fee)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
+        env.events().publish(
+            (Symbol::new(&env, PUBLIC_PURCHASE_EVENT), buyer, key_id),
+            ReservationEvent {
+                quantity,
+                amount: gross,
+            },
+        );
         Ok(gross)
     }
 
@@ -752,6 +875,7 @@ impl PresaleReservationsContract {
     /// - `ReservationError::Unauthorized`
     /// - `ReservationError::NotInitialized`
     /// - `ReservationError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
+    /// - `ReservationError::UnsupportedToken`
     pub fn withdraw_proceeds(
         env: Env,
         creator: Address,
@@ -791,7 +915,12 @@ impl PresaleReservationsContract {
             .checked_sub(amount)
             .ok_or(ReservationError::ArithmeticOverflow)?;
         env.storage().persistent().set(&key, &sale);
-        token::Client::new(&env, &payment_token).transfer(&contract, &creator, &amount);
+        common::transfer_exact(&env, &payment_token, &contract, &creator, amount)
+            .map_err(|_| ReservationError::UnsupportedToken)?;
+        env.events().publish(
+            (Symbol::new(&env, PROCEEDS_WITHDRAWN_EVENT), creator, key_id),
+            ProceedsWithdrawnEvent { amount },
+        );
         Ok(amount)
     }
 
@@ -820,5 +949,174 @@ impl PresaleReservationsContract {
         } else {
             Err(ReservationError::NotInitialized)
         }
+    }
+}
+
+#[cfg(test)]
+mod event_tests {
+    use super::*;
+    use soroban_sdk::{
+        testutils::{Address as _, Events, Ledger as _},
+        token, TryFromVal,
+    };
+
+    struct Fixture {
+        env: Env,
+        client: PresaleReservationsContractClient<'static>,
+        creator: Address,
+        buyer: Address,
+        key_id: Address,
+        _payment_token: Address,
+        _key_token: Address,
+    }
+
+    fn setup() -> Fixture {
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let creator = Address::generate(&env);
+        let buyer = Address::generate(&env);
+        let key_id = Address::generate(&env);
+        let payment_token = env
+            .register_stellar_asset_contract_v2(Address::generate(&env))
+            .address();
+        let key_token = env
+            .register_stellar_asset_contract_v2(Address::generate(&env))
+            .address();
+        let contract_id = env.register(PresaleReservationsContract, ());
+        let client = PresaleReservationsContractClient::new(&env, &contract_id);
+        client.initialize(
+            &admin,
+            &payment_token,
+            &key_token,
+            &Address::generate(&env),
+            &Address::generate(&env),
+        );
+        token::StellarAssetClient::new(&env, &payment_token).mint(&buyer, &10_000);
+        token::StellarAssetClient::new(&env, &key_token).mint(&creator, &100);
+        Fixture {
+            env,
+            client,
+            creator,
+            buyer,
+            key_id,
+            _payment_token: payment_token,
+            _key_token: key_token,
+        }
+    }
+
+    fn topic_count(env: &Env, name: &str) -> u32 {
+        let expected = Symbol::new(env, name);
+        let mut count = 0;
+        for (_, topics, _) in env.events().all().iter() {
+            if let Some(first) = topics.get(0) {
+                if Symbol::try_from_val(env, &first) == Ok(expected.clone()) {
+                    count += 1;
+                }
+            }
+        }
+        count
+    }
+
+    #[test]
+    fn test_initialize_emits_event() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let payment_token = Address::generate(&env);
+        let key_token = Address::generate(&env);
+        let contract_id = env.register(PresaleReservationsContract, ());
+        let client = PresaleReservationsContractClient::new(&env, &contract_id);
+        client.initialize(
+            &admin,
+            &payment_token,
+            &key_token,
+            &Address::generate(&env),
+            &Address::generate(&env),
+        );
+        assert_eq!(topic_count(&env, INITIALIZED_EVENT), 1);
+        let (_, _, data) = env
+            .events()
+            .all()
+            .get(env.events().all().len() - 1)
+            .unwrap();
+        let event = InitializedEvent::try_from_val(&env, &data).unwrap();
+        assert_eq!(event.payment_token, payment_token);
+        assert_eq!(event.key_token, key_token);
+    }
+
+    #[test]
+    fn test_sale_lifecycle_emits_events_with_amounts() {
+        let f = setup();
+
+        f.client
+            .open_reservations(&f.creator, &f.key_id, &10, &50, &100);
+        assert_eq!(topic_count(&f.env, RESERVATIONS_OPENED_EVENT), 1);
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
+        let event = ReservationsOpenedEvent::try_from_val(&f.env, &data).unwrap();
+        assert_eq!(event.deposit_per_key, 50);
+
+        f.client
+            .configure_launch(&f.creator, &f.key_id, &100, &5, &200, &0, &0, &0);
+        assert_eq!(topic_count(&f.env, LAUNCH_CONFIGURED_EVENT), 1);
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
+        let event = LaunchConfiguredEvent::try_from_val(&f.env, &data).unwrap();
+        assert_eq!(event.launch_price, 100);
+
+        f.client.fund_keys(&f.creator, &f.key_id, &10);
+        assert_eq!(topic_count(&f.env, KEYS_FUNDED_EVENT), 1);
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
+        let event = KeysFundedEvent::try_from_val(&f.env, &data).unwrap();
+        assert_eq!((event.amount, event.available_keys), (10, 10));
+
+        f.env.ledger().with_mut(|li| li.sequence_number = 200);
+        let gross = f.client.public_buy(&f.buyer, &f.key_id, &2);
+        assert_eq!(gross, 200);
+        assert_eq!(topic_count(&f.env, PUBLIC_PURCHASE_EVENT), 1);
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
+        let event = ReservationEvent::try_from_val(&f.env, &data).unwrap();
+        assert_eq!((event.quantity, event.amount), (2, 200));
+
+        let withdrawn = f.client.withdraw_proceeds(&f.creator, &f.key_id);
+        assert_eq!(withdrawn, 200);
+        assert_eq!(topic_count(&f.env, PROCEEDS_WITHDRAWN_EVENT), 1);
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
+        let event = ProceedsWithdrawnEvent::try_from_val(&f.env, &data).unwrap();
+        assert_eq!(event.amount, 200);
+    }
+
+    #[test]
+    fn test_failed_call_emits_no_event() {
+        let f = setup();
+        f.client
+            .open_reservations(&f.creator, &f.key_id, &10, &50, &100);
+        let result = f.client.try_public_buy(&f.buyer, &f.key_id, &0);
+        assert_eq!(result, Err(Ok(ReservationError::InvalidAmount)));
+        assert_eq!(topic_count(&f.env, PUBLIC_PURCHASE_EVENT), 0);
     }
 }

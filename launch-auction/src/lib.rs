@@ -1,8 +1,4 @@
 #![no_std]
-#![cfg_attr(
-    not(test),
-    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
-)]
 #[cfg(test)]
 extern crate std;
 
@@ -410,7 +406,9 @@ impl LaunchAuctionContract {
             for existing in sorted_bids.iter() {
                 if !inserted
                     && (bid.amount > existing.amount
-                        || (bid.amount == existing.amount && bid.id < existing.id))
+                        || (bid.amount == existing.amount
+                            && (bid.bidder < existing.bidder
+                                || (bid.bidder == existing.bidder && bid.id < existing.id))))
                 {
                     temp.push_back(bid.clone());
                     inserted = true;

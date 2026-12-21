@@ -9,9 +9,7 @@
 //! Each feature is a standalone contract. Keys and payout assets are token
 //! contracts, so every transfer goes through the standard token interface.
 
-use soroban_sdk::{
-    contract, contractclient, contractimpl, contracttype, token, Address, Env, Symbol,
-};
+use soroban_sdk::{contract, contractclient, contractimpl, contracttype, Address, Env, Symbol};
 
 use crate::ContractError;
 use common::math::{checked_add, checked_mul_div, RoundingDirection};
@@ -154,11 +152,14 @@ pub mod swap_contract {
                 p.requested_amount,
             )
             .map_err(|_| ContractError::UnsupportedToken)?;
-            token::Client::new(&env, &p.offered_key).transfer(
+            common::transfer_exact(
+                &env,
+                &p.offered_key,
                 &env.current_contract_address(),
                 &p.counterparty,
-                &p.offered_amount,
-            );
+                p.offered_amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
 
             emit(
                 &env,
@@ -190,11 +191,14 @@ pub mod swap_contract {
             env.storage()
                 .persistent()
                 .remove(&SwapKey::Proposal(proposal_id));
-            token::Client::new(&env, &p.offered_key).transfer(
+            common::transfer_exact(
+                &env,
+                &p.offered_key,
                 &env.current_contract_address(),
                 &p.proposer,
-                &p.offered_amount,
-            );
+                p.offered_amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
 
             emit(
                 &env,
@@ -393,11 +397,14 @@ pub mod stream_contract {
                 .persistent()
                 .set(&StreamKey::Stream(stream_id), &s);
             let token: Address = env.storage().instance().get(&StreamKey::Token).unwrap();
-            token::Client::new(&env, &token).transfer(
+            common::transfer_exact(
+                &env,
+                &token,
                 &env.current_contract_address(),
                 &creator,
-                &amount,
-            );
+                amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
             emit(&env, "stream_withdrawn", stream_id, (creator, amount));
             Ok(())
         }
@@ -573,7 +580,10 @@ fn select_source(
 
     match state.source {
         PriceSource::Fallback => {
-            if primary_age <= cfg.max_age_ledgers.saturating_sub(policy.hysteresis_ledgers)
+            if primary_age
+                <= cfg
+                    .max_age_ledgers
+                    .saturating_sub(policy.hysteresis_ledgers)
                 && cooldown_elapsed
             {
                 PriceSource::Primary
@@ -585,7 +595,9 @@ fn select_source(
             if primary_fresh {
                 PriceSource::Primary
             } else if primary_age
-                > cfg.max_age_ledgers.saturating_add(policy.hysteresis_ledgers)
+                > cfg
+                    .max_age_ledgers
+                    .saturating_add(policy.hysteresis_ledgers)
                 && cooldown_elapsed
             {
                 PriceSource::Fallback
@@ -707,7 +719,7 @@ pub mod oracle_guard_contract {
                 (p, p_age)
             } else {
                 // `select_source` only chooses Fallback when a fresh fallback exists.
-                let (f, f_age) = fb.clone().ok_or(ContractError::StalePrice)?;
+                let (f, f_age) = fb.ok_or(ContractError::StalePrice)?;
                 (f, f_age)
             };
             // Never serve a stale committed source just because a switch was
@@ -717,7 +729,7 @@ pub mod oracle_guard_contract {
             }
 
             if source == PriceSource::Primary && fallback_fresh {
-                let f = fb.clone().ok_or(ContractError::StalePrice)?.0;
+                let f = fb.ok_or(ContractError::StalePrice)?.0;
                 let deviation_exceeded = if f == 0 {
                     p != 0
                 } else {
@@ -744,10 +756,9 @@ pub mod oracle_guard_contract {
             if source != state.source {
                 state.source = source;
                 state.switched_at_ledger = seq;
-                env.storage().persistent().set(
-                    &OracleKey::SourceState(asset.clone()),
-                    &state,
-                );
+                env.storage()
+                    .persistent()
+                    .set(&OracleKey::SourceState(asset.clone()), &state);
                 let event = if source == PriceSource::Fallback {
                     "oracle_fallback_used"
                 } else {

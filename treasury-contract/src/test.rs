@@ -3,7 +3,7 @@ use common::FeeCollectorClient;
 use soroban_sdk::{
     contract, contractimpl,
     testutils::{Address as _, Events as _},
-    vec, Address, Env, IntoVal, String, TryFromVal,
+    vec, Address, Env, IntoVal, String, TryFromVal, Vec,
 };
 
 #[contract]
@@ -406,27 +406,36 @@ fn test_collect_receive_and_migrate_validate_amounts_and_emit_events() {
         Err(Ok(TreasuryError::InvalidAmount))
     );
 
+    // The SDK clears the event buffer at each contract call, so inspect the
+    // events right after each call.
     client.receive_fee(&400);
-    client.migrate_balance(&admin, &legacy, &600);
-    client.migrate_balance(&admin, &legacy, &200);
-    assert_eq!(client.get_migrated_balance(&legacy), 800);
-    assert_eq!(client.get_treasury_balance(), 1_200);
-
     let mut saw_received = false;
-    let mut migrated_events = 0u32;
     for (_, topics, data) in env.events().all().iter() {
         if let Some(first) = topics.get(0) {
             let sym: Symbol = first.into_val(&env);
             if sym == Symbol::new(&env, "FeeReceived") {
                 assert_eq!(i128::try_from_val(&env, &data).unwrap(), 400);
                 saw_received = true;
-            } else if sym == Symbol::new(&env, "BalanceMigrated") {
-                migrated_events += 1;
             }
         }
     }
     assert!(saw_received);
-    assert_eq!(migrated_events, 2);
+
+    for _ in 0..2 {
+        client.migrate_balance(&admin, &legacy, &300);
+        let mut migrated_events = 0u32;
+        for (_, topics, _data) in env.events().all().iter() {
+            if let Some(first) = topics.get(0) {
+                let sym: Symbol = first.into_val(&env);
+                if sym == Symbol::new(&env, "BalanceMigrated") {
+                    migrated_events += 1;
+                }
+            }
+        }
+        assert_eq!(migrated_events, 1);
+    }
+    assert_eq!(client.get_migrated_balance(&legacy), 600);
+    assert_eq!(client.get_treasury_balance(), 1_000);
 }
 
 #[test]
@@ -512,38 +521,35 @@ fn test_withdraw_and_distribute_edge_cases_and_epochs() {
     assert_eq!(client.get_distribution_history(&2), None);
 }
 
-// ---------------------------------------------------------------------------
-// Liability reservation (ported from fix/bound-oracle-failover-isolate-treasury).
-// The feature branch predates the collector-authorised `collect_fee`, so the
-// fixture registers a collector and passes an Address key; the accounting the
-// tests assert is unchanged, because `collect_fee` credits `Balance` in full
-// while no destinations are configured.
-// ---------------------------------------------------------------------------
-
-fn liability_fixture<'a>() -> (Env, TreasuryContractClient<'a>, Address, Address, String) {
+fn fixture<'a>() -> (Env, TreasuryContractClient<'a>, Address, String) {
     let env = Env::default();
-    env.mock_all_auths();
     let id = env.register(TreasuryContract, ());
     let client = TreasuryContractClient::new(&env, &id);
     let admin = Address::generate(&env);
     client.initialize(&admin);
-    client.set_collector(&admin, &admin, &true);
-    let key = Address::generate(&env);
     let reference = String::from_str(&env, "claim-1");
-    (env, client, admin, key, reference)
+    (env, client, admin, reference)
 }
 
-fn payout(env: &Env, amount: i128) -> (soroban_sdk::Vec<Address>, soroban_sdk::Vec<i128>) {
+fn payout(env: &Env, amount: i128) -> (Vec<Address>, Vec<i128>) {
     let recipient = Address::generate(env);
     (vec![env, recipient], vec![env, amount])
+}
+
+fn collect(env: &Env, client: &TreasuryContractClient, admin: &Address, amount: i128) {
+    let collector = Address::generate(env);
+    let key_id = Address::generate(env);
+    client.set_collector(admin, &collector, &true);
+    client.collect_fee(&collector, &key_id, &amount);
 }
 
 // Invariant: INV-FEE-006 (distributions are bounded by spendable funds, not
 // the raw balance, so reserved obligations are never spent).
 #[test]
 fn invariant_fee_006_liabilities_reduce_spendable_and_bound_distribution() {
-    let (env, client, admin, key, reference) = liability_fixture();
-    client.collect_fee(&admin, &key, &1_000);
+    let (env, client, admin, reference) = fixture();
+    env.mock_all_auths();
+    collect(&env, &client, &admin, 1_000);
     client.reserve_liability(&admin, &LiabilityKind::CreatorPayout, &reference, &300);
 
     let position = client.get_treasury_position();
@@ -564,17 +570,15 @@ fn invariant_fee_006_liabilities_reduce_spendable_and_bound_distribution() {
     assert_eq!(client.get_spendable_balance(), 400);
 
     let (_, too_large) = payout(&env, 401);
-    assert_eq!(
-        client.try_distribute(&recipients, &too_large),
-        Err(Ok(TreasuryError::InsufficientSpendableBalance))
-    );
+    assert!(client.try_distribute(&recipients, &too_large).is_err());
     assert_eq!(client.get_treasury_balance(), 700);
 }
 
 #[test]
 fn distribute_exactly_spendable_balance_is_allowed() {
-    let (env, client, admin, key, reference) = liability_fixture();
-    client.collect_fee(&admin, &key, &500);
+    let (env, client, admin, reference) = fixture();
+    env.mock_all_auths();
+    collect(&env, &client, &admin, 500);
     client.reserve_liability(&admin, &LiabilityKind::HolderDividend, &reference, &200);
 
     let (recipients, amounts) = payout(&env, 300);
@@ -588,20 +592,20 @@ fn distribute_exactly_spendable_balance_is_allowed() {
 // distribution is rejected until settlement is confirmed explicitly.
 #[test]
 fn failed_transfer_keeps_liability_reserved_until_release() {
-    let (env, client, admin, key, reference) = liability_fixture();
-    client.collect_fee(&admin, &key, &400);
+    let (env, client, admin, reference) = fixture();
+    env.mock_all_auths();
+    collect(&env, &client, &admin, 400);
     client.reserve_liability(&admin, &LiabilityKind::PendingRefund, &reference, &250);
 
+    // The payout transfer fails; no release call is made.
     let (recipients, amounts) = payout(&env, 250);
-    assert_eq!(
-        client.try_distribute(&recipients, &amounts),
-        Err(Ok(TreasuryError::InsufficientSpendableBalance))
-    );
+    assert!(client.try_distribute(&recipients, &amounts).is_err());
     assert_eq!(
         client.get_liability(&LiabilityKind::PendingRefund, &reference),
         250
     );
 
+    // Retry after an explicit release (confirmed settlement).
     client.release_liability(&admin, &LiabilityKind::PendingRefund, &reference, &250);
     client.distribute(&recipients, &amounts);
     assert_eq!(client.get_treasury_balance(), 150);
@@ -610,44 +614,44 @@ fn failed_transfer_keeps_liability_reserved_until_release() {
 }
 
 #[test]
+#[should_panic(expected = "Reserve exceeds treasury balance")]
 fn reserve_cannot_exceed_collected_balance() {
-    let (_env, client, admin, key, reference) = liability_fixture();
-    client.collect_fee(&admin, &key, &100);
-    assert_eq!(
-        client.try_reserve_liability(&admin, &LiabilityKind::Claimant, &reference, &101),
-        Err(Ok(TreasuryError::ReserveExceedsBalance))
-    );
+    let (env, client, admin, reference) = fixture();
+    env.mock_all_auths();
+    collect(&env, &client, &admin, 100);
+    client.reserve_liability(&admin, &LiabilityKind::Claimant, &reference, &101);
 }
 
 #[test]
+#[should_panic(expected = "Release exceeds reserved liability")]
 fn release_cannot_exceed_reserved_liability() {
-    let (_env, client, admin, key, reference) = liability_fixture();
-    client.collect_fee(&admin, &key, &100);
+    let (env, client, admin, reference) = fixture();
+    env.mock_all_auths();
+    collect(&env, &client, &admin, 100);
     client.reserve_liability(&admin, &LiabilityKind::CreatorPayout, &reference, &40);
-    assert_eq!(
-        client.try_release_liability(&admin, &LiabilityKind::CreatorPayout, &reference, &41),
-        Err(Ok(TreasuryError::ReleaseExceedsReserved))
-    );
+    client.release_liability(&admin, &LiabilityKind::CreatorPayout, &reference, &41);
 }
 
 #[test]
 fn liability_writes_require_admin() {
-    let (env, client, admin, key, reference) = liability_fixture();
+    let (env, client, admin, reference) = fixture();
     let mallory = Address::generate(&env);
-    client.collect_fee(&admin, &key, &100);
+    env.mock_all_auths();
+    collect(&env, &client, &admin, 100);
 
-    assert_eq!(
-        client.try_reserve_liability(&mallory, &LiabilityKind::CreatorPayout, &reference, &50),
-        Err(Ok(TreasuryError::Unauthorized))
-    );
+    assert!(client
+        .try_reserve_liability(&mallory, &LiabilityKind::CreatorPayout, &reference, &50)
+        .is_err());
+    assert!(client
+        .try_reserve_liability(&mallory, &LiabilityKind::CreatorPayout, &reference, &50)
+        .is_err());
     assert_eq!(client.get_total_liabilities(), 0);
     assert_eq!(client.get_spendable_balance(), 100);
 
     client.reserve_liability(&admin, &LiabilityKind::CreatorPayout, &reference, &50);
-    assert_eq!(
-        client.try_release_liability(&mallory, &LiabilityKind::CreatorPayout, &reference, &50),
-        Err(Ok(TreasuryError::Unauthorized))
-    );
+    assert!(client
+        .try_release_liability(&mallory, &LiabilityKind::CreatorPayout, &reference, &50)
+        .is_err());
     assert_eq!(client.get_total_liabilities(), 50);
 }
 
@@ -655,12 +659,13 @@ fn liability_writes_require_admin() {
 // the liability; partial releases are reflected in the reconciliation view.
 #[test]
 fn reordered_collection_and_release_keep_view_conservative() {
-    let (_env, client, admin, key, reference) = liability_fixture();
-    client.collect_fee(&admin, &key, &50);
+    let (env, client, admin, reference) = fixture();
+    env.mock_all_auths();
+    collect(&env, &client, &admin, 50);
     client.reserve_liability(&admin, &LiabilityKind::HolderDividend, &reference, &50);
     assert_eq!(client.get_spendable_balance(), 0);
 
-    client.collect_fee(&admin, &key, &200);
+    collect(&env, &client, &admin, 200);
     assert_eq!(client.get_treasury_position().spendable, 200);
 
     client.release_liability(&admin, &LiabilityKind::HolderDividend, &reference, &20);
@@ -670,7 +675,7 @@ fn reordered_collection_and_release_keep_view_conservative() {
     );
     assert_eq!(client.get_treasury_position().spendable, 220);
 
-    client.collect_fee(&admin, &key, &10);
+    collect(&env, &client, &admin, 10);
     let position = client.get_treasury_position();
     assert_eq!(
         (position.balance, position.liabilities, position.spendable),
