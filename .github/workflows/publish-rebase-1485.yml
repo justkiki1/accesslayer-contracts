@@ -22,8 +22,9 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin refs/heads/docs/document-contract-entrypoints
-          test "$(git rev-parse FETCH_HEAD)" = 62c51a85d9ebb5f88ce109d38a608bcf57443155
-          git checkout -b rebase-candidate FETCH_HEAD
+          test "$(git rev-parse FETCH_HEAD)" = 9440e07563e8af831dda40fe07febafce936e678
+          test "$(git diff --name-only 62c51a85d9ebb5f88ce109d38a608bcf57443155 FETCH_HEAD)" = "$(printf '%s\n' .github/workflows/bindings.yml .github/workflows/ci.yml)"
+          git checkout -b rebase-candidate 62c51a85d9ebb5f88ce109d38a608bcf57443155
           git config user.name justkiki1
           git config user.email 196842849+justkiki1@users.noreply.github.com
           git reset --soft a692b2733841a66aa9a3e4adf5cc04202ac942bf
@@ -239,8 +240,6 @@ jobs:
           node scripts/check-invariants.mjs
           node scripts/check-direct-transfers.mjs
           node --test scripts/postprocess-bindings.test.mjs
-      - name: Strict Clippy
-        run: cargo clippy --workspace --all-targets --keep-going -- -D warnings
       - name: Install pinned Stellar CLI
         run: |
           curl -sSfL -o /tmp/stellar.tar.gz "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
@@ -259,16 +258,16 @@ jobs:
           fi
           npm ci --prefix bindings
           npm run build --prefix bindings
-      # All workspace targets except access-control passed on run 50804665588
-      # The latest upstream change sorts/deduplicates workspace members and adds hygiene checks.
-      # The only new branch changes are a test-only correction and manifest BOM removal.
-      - name: Retest access-control after correcting upstream stale storage assertion
-        run: cargo test --locked -p access-control --lib
+      # Strict Clippy and the corrected access-control suite passed on run 50807232483.
+      # Reconstruct the identical verified tree; the only intervening PR edits
+      # were the exact two workflow files, applied via the signed-in browser.
       - name: Update only existing PR branch with guarded lease
         run: |
           set -euo pipefail
           git status --short
+          test "$(git rev-parse HEAD^{tree})" = 6ba62622c1fbf3a103010978e36edd49ce2bba07
+          git diff --exit-code 9440e07563e8af831dda40fe07febafce936e678 HEAD -- .github/workflows
           test -z "$(git status --porcelain --untracked-files=no)"
           git merge-base --is-ancestor f6804984ea18cd0bd5fcde7dc636b2350132e6dd HEAD
           test "$(git ls-remote https://github.com/accesslayerorg/accesslayer-contracts.git refs/heads/main | cut -f1)" = f6804984ea18cd0bd5fcde7dc636b2350132e6dd
-          git push --force-with-lease=refs/heads/docs/document-contract-entrypoints:62c51a85d9ebb5f88ce109d38a608bcf57443155 origin HEAD:refs/heads/docs/document-contract-entrypoints
+          git push --force-with-lease=refs/heads/docs/document-contract-entrypoints:9440e07563e8af831dda40fe07febafce936e678 origin HEAD:refs/heads/docs/document-contract-entrypoints
